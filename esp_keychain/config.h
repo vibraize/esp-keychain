@@ -86,7 +86,7 @@
 // ---------------------------------------------------------------------------
 #define SLEEP_ENABLE 1         // 0 while developing: deep sleep drops the USB serial port
 #define SLEEP_AFTER_MS 300000UL // 5 min out of range
-#define SLEEP_INTERVAL_MS 15000 // longer = better battery, slower to notice the peer
+#define SLEEP_INTERVAL_MS 30000 // longer = better battery, slower to notice the peer
 #define SLEEP_JITTER_MS 5000   // random spread so two sleeping units drift into each other's windows
 #define SCAN_WINDOW_MS 1200    // listen time per wake
 

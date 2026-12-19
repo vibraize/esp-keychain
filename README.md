@@ -168,13 +168,13 @@ There's no power switch. The keychains manage power themselves:
 
 1. **Awake:** the radio listens continuously, so this is where the battery goes.
 2. **Going to sleep:** after `SLEEP_AFTER_MS` (5 min) with the peer out of range, the OLED and LEDs turn off and the ESP32 goes into deep sleep.
-3. **Checking in:** every `SLEEP_INTERVAL_MS` (15 s, randomly ±5 s) it wakes, beacons fast and listens for `SCAN_WINDOW_MS` (1.2 s).
+3. **Checking in:** every `SLEEP_INTERVAL_MS` (30 s, randomly ±5 s) it wakes, beacons fast and listens for `SCAN_WINDOW_MS` (1.2 s).
 4. **Waking up:** if it hears the other keychain at FAR strength or better, it stays awake and the animation starts. Otherwise it goes straight back to sleep.
 
 A sleeping chip can't hear the radio, so this timed check-in is the only way to wake without a button. That makes two cases:
 
-- **One keychain awake, one asleep:** the sleeping one notices within one check-in, at most ~20 s.
-- **Both asleep:** they only find each other when their listen windows happen to overlap. The random ±5 s spread makes that happen eventually instead of never. With the defaults it takes about 1.5 min on average, sometimes longer.
+- **One keychain awake, one asleep:** the sleeping one notices within one check-in, at most ~35 s.
+- **Both asleep:** they only find each other when their listen windows happen to overlap. The random ±5 s spread makes that happen eventually instead of never. With the defaults it takes about 6 min on average, sometimes longer.
 
 ### Current draw (estimates, to be measured)
 
@@ -186,15 +186,15 @@ A sleeping chip can't hear the radio, so this timed check-in is the only way to 
 | Asleep between check-ins | tens of µA for the XIAO board, plus the OLED in standby. Not measured |
 | Each check-in | ~1.2 s listening plus boot and radio start-up (guessing 0.3 to 0.5 s) at ~80 mA |
 
-Awake comes to roughly 85 to 105 mA. Asleep, the check-ins dominate: with the defaults the radio is on about 10% of the time, so roughly **8 to 9 mA average**.
+Awake comes to roughly 85 to 105 mA. Asleep, the check-ins dominate: with the defaults the radio is on about 5% of the time, so roughly **4 to 5 mA average**.
 
 ### Runtime on a 500 mAh cell (capacity x 0.8 / current)
 
 | Setting | Average draw | Runtime | Both-asleep wake time (average) |
 |---|---|---|---|
 | Fully awake | ~95 mA | ~4 h | n/a |
-| Asleep, `SLEEP_INTERVAL_MS 15000` (default) | ~8.5 mA | ~2 days | ~1.5 min |
-| Asleep, `SLEEP_INTERVAL_MS 30000` | ~4.3 mA | ~4 days | ~6 min |
+| Asleep, `SLEEP_INTERVAL_MS 15000` | ~8.5 mA | ~2 days | ~1.5 min |
+| Asleep, `SLEEP_INTERVAL_MS 30000` (default) | ~4.3 mA | ~4 days | ~6 min |
 | Asleep, `SLEEP_INTERVAL_MS 60000` | ~2.2 mA | ~7 days | ~25 min |
 
 Longer intervals save battery but take longer to notice each other. `SCAN_WINDOW_MS` scales both ways too: a longer window wakes faster and costs more. Measure actual draw with a multimeter in series with the battery, both awake and asleep, before settling on these.
