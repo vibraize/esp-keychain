@@ -65,8 +65,11 @@ Each LED gets one resistor between its GPIO pin and its anode (long leg). Size i
 | Yellow | 1.9 to 2.1 V | **270 Ω** | ~5 mA |
 | Green, standard (yellow-green, ~565 to 570 nm) | 2.0 to 2.2 V | **220 Ω** | ~5 mA |
 | Green, bright / "true" green (~520 to 525 nm) | 2.8 to 3.2 V | **68 to 100 Ω**, test first | 1 to 7 mA, varies a lot |
+| Any LED listed at 2.8 to 3.6 V | 2.8 to 3.6 V | **100 Ω**, test first | a few mA, varies |
 
 - **Which green you have matters.** Bright green LEDs need nearly all of the 3.3 V, so their brightness varies a lot from one LED to the next. They're also much more efficient, so 1 to 2 mA still looks bright. Start at 100 Ω and only go lower if it's too dim. Standard green is the easy choice.
+- **Listed Vf is at full current.** Ranges like "2.8 to 3.6 V" are usually measured at 20 mA. At the few mA used here the real Vf is a bit lower, which is why these LEDs still light from a 3.3 V pin. Ones at the top of the range may be dim.
+- **Test before soldering.** Wire XIAO `3V3` -> resistor -> LED -> `GND` on a breadboard (USB powered). Measure the voltage across the resistor: current = volts / ohms (e.g. 0.4 V across 100 Ω = 4 mA). Aim for roughly 2 to 6 mA, or whatever looks right.
 - **Too dim?** Go down to 150 Ω on red and yellow (~9 mA). Keep each pin around 10 mA or less.
 - **Matching brightness:** the colors won't look equally bright at the same current. Even them out in software with `LED_RED_MAX`, `LED_YELLOW_MAX` and `LED_GREEN_MAX` in `config.h` instead of swapping resistors.
 - Any 1/4 W or 1/8 W through-hole resistor works. Each one only dissipates a few mW.
