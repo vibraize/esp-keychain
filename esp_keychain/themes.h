@@ -1,4 +1,4 @@
-// themes.h - per-device sprites, LED palettes and text.
+// themes.h - per-device sprites and text.
 //
 // To add a theme:
 //   1. Make 1+ frames (max 32 px tall, width a multiple of 8 keeps it simple).
@@ -15,7 +15,6 @@ struct Theme {
   uint8_t frameCount;
   uint8_t w, h;
   uint16_t frameMs;             // sprite frame time
-  uint32_t palette[3];          // 0xRRGGBB: [0] primary, [1] secondary, [2] accent
   const char* closeMessage;     // flashed on the OLED in CLOSE
 };
 
@@ -59,19 +58,17 @@ static const uint8_t sprite_moon_f1[] PROGMEM = {
 static const uint8_t* const sprite_moon_frames[] = { sprite_moon_f0, sprite_moon_f1 };
 
 // ---------------------------------------------------------------------------
-// TODO(art): real names, palettes and messages.
+// TODO(art): real names and messages.
 // ---------------------------------------------------------------------------
 static const Theme THEMES[] = {
   {
     "STAR",                     // TODO(art)
     sprite_star_frames, 2, 24, 24, 400,
-    {0xFF40C0, 0x8020FF, 0xFFD040},  // TODO(art) palette
     "TODO MSG A",               // TODO(art) <= 21 chars fits the 6x10 font
   },
   {
     "MOON",                     // TODO(art)
     sprite_moon_frames, 2, 24, 24, 400,
-    {0x20E0FF, 0x2060FF, 0xC0FF40},  // TODO(art) palette
     "TODO MSG B",               // TODO(art)
   },
 };

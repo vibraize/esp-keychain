@@ -30,7 +30,9 @@
 // ---------------------------------------------------------------------------
 #define PIN_SDA 6              // D4
 #define PIN_SCL 7              // D5
-#define PIN_LED_DATA 4         // D2
+#define PIN_LED_RED 3          // D1
+#define PIN_LED_YELLOW 4       // D2
+#define PIN_LED_GREEN 5        // D3
 
 // ---------------------------------------------------------------------------
 // OLED (SSD1306 128x32)
@@ -45,23 +47,21 @@
 #define BOOT_SPLASH_MS 1500
 
 // ---------------------------------------------------------------------------
-// LEDs (3x PL9823-F5 through-hole addressable, chained DIN->DOUT from PIN_LED_DATA)
+// LEDs: 3 plain 5 mm LEDs, GPIO -> resistor -> LED anode, cathode -> GND.
+// One LED per zone: FAR = red, NEAR = yellow, CLOSE = green. Off when out of range.
 // ---------------------------------------------------------------------------
-#define LED_COUNT 3
-// Color order + speed for Adafruit_NeoPixel. PL9823 is usually RGB; SMD
-// WS2812B is GRB. If the boot fade shows the wrong color (e.g. green instead
-// of pink on theme 0), try NEO_GRB.
-#define LED_PIXEL_TYPE (NEO_RGB + NEO_KHZ800)
-#define LED_MAX_BRIGHTNESS 40  // hard cap, 0-255. Big impact on battery life.
-#define LED_FRAME_MS 20
-#define LED_CHASE_MODE 1       // 0 = wrap (loop/triangle layout), 1 = ping-pong (row layout)
-#define LED_CHASE_REVERSE 0
-#define LED_CHASE_STEP_MS 140  // time for the head to move one LED
-#define LED_CHASE_TAIL 1.3f    // tail length in LEDs
-#define LED_FAR_ENABLE 1       // faint single-LED blink in FAR
-#define LED_NEAR_ENABLE 1      // soft breathing in NEAR
-#define LED_FAR_LEVEL 0.25f    // fraction of LED_MAX_BRIGHTNESS
-#define LED_NEAR_LEVEL 0.5f
+#define LED_PWM_HZ 5000
+#define LED_PWM_BITS 12        // 0..4095 duty, smooth low-end fades
+#define LED_FRAME_MS 15
+#define LED_FADE 1             // 1 = smooth fade in/out, 0 = hard on/off blink
+#define LED_RED_PERIOD_MS 2400    // one full on+off cycle in FAR
+#define LED_YELLOW_PERIOD_MS 1200 // NEAR
+#define LED_GREEN_PERIOD_MS 500   // CLOSE
+// Per-LED brightness cap, 0..1. Use these to even out the three colors and save battery.
+#define LED_RED_MAX 1.0f
+#define LED_YELLOW_MAX 1.0f
+#define LED_GREEN_MAX 1.0f
+#define LED_BOOT_TEST 1        // 1 = light red, yellow, green in turn at boot (wiring check)
 
 // ---------------------------------------------------------------------------
 // Radio / ESP-NOW
@@ -95,7 +95,7 @@
 
 // ---------------------------------------------------------------------------
 // Animation sync. Device 0 is the clock leader; device 1 follows its clock in
-// SYNC_MIN_ZONE and above so LED chase and sprite frames line up.
+// SYNC_MIN_ZONE and above so the green blink and sprite frames line up.
 // ---------------------------------------------------------------------------
 #define SYNC_ENABLE 1
 #define SYNC_MIN_ZONE ZONE_CLOSE

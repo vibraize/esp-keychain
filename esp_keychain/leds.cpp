@@ -1,77 +1,56 @@
 #include "leds.h"
 
-#include <Adafruit_NeoPixel.h>
-
 #include "config.h"
-#include "themes.h"
 
 namespace leds {
 namespace {
 
-Adafruit_NeoPixel strip(LED_COUNT, PIN_LED_DATA, LED_PIXEL_TYPE);
+struct Led {
+  uint8_t pin;
+  uint32_t periodMs;
+  float maxLevel;
+};
 
-const Theme& self = THEMES[SELF_THEME_INDEX];
-const Theme& peer = THEMES[PEER_THEME_INDEX];
+// Indexed by Zone - 1 (FAR, NEAR, CLOSE).
+const Led LEDS[3] = {
+  {PIN_LED_RED, LED_RED_PERIOD_MS, LED_RED_MAX},
+  {PIN_LED_YELLOW, LED_YELLOW_PERIOD_MS, LED_YELLOW_MAX},
+  {PIN_LED_GREEN, LED_GREEN_PERIOD_MS, LED_GREEN_MAX},
+};
+
+constexpr uint32_t DUTY_MAX = (1u << LED_PWM_BITS) - 1;
 
 uint32_t bootMs = 0;
 uint32_t nextFrameMs = 0;
-bool dark = false;  // true once we've pushed an all-off frame in OUT_OF_RANGE
+uint32_t lastDuty[3] = {UINT32_MAX, UINT32_MAX, UINT32_MAX};
 
-// Scale 0xRRGGBB by a perceptual level (0..1). Gamma goes on the level, then the
-// hard cap, so LED_MAX_BRIGHTNESS stays the true ceiling.
-uint32_t scaled(uint32_t rgb, float level) {
-  level = constrain(level, 0.0f, 1.0f);
-  float k = powf(level, 2.2f) * LED_MAX_BRIGHTNESS / 255.0f;
-  uint8_t r = ((rgb >> 16) & 0xFF) * k;
-  uint8_t g = ((rgb >> 8) & 0xFF) * k;
-  uint8_t b = (rgb & 0xFF) * k;
-  return strip.Color(r, g, b);
+// Perceptual level 0..1 -> PWM duty, with gamma so fades look even to the eye.
+void setLevel(uint8_t i, float level) {
+  level = constrain(level, 0.0f, 1.0f) * LEDS[i].maxLevel;
+  uint32_t duty = (uint32_t)(powf(level, 2.2f) * DUTY_MAX + 0.5f);
+  if (duty == lastDuty[i]) return;
+  lastDuty[i] = duty;
+  ledcWrite(LEDS[i].pin, duty);
 }
 
-void fill(uint32_t c) {
-  for (uint8_t i = 0; i < LED_COUNT; i++) strip.setPixelColor(i, c);
-}
-
-float wave(uint32_t clk, uint32_t period) {
+// One on/off cycle per period: smooth 0->1->0 fade, or a 50% square blink.
+float blink(uint32_t clk, uint32_t period) {
+#if LED_FADE
   return 0.5f - 0.5f * cosf((clk % period) * (TWO_PI / period));
-}
-
-void chase(uint32_t clk) {
-  const float n = LED_COUNT;
-  float head;
-#if LED_CHASE_MODE == 0
-  head = fmodf((float)clk / LED_CHASE_STEP_MS, n);
 #else
-  float span = (n > 1) ? 2.0f * (n - 1) : 1.0f;
-  float t = fmodf((float)clk / LED_CHASE_STEP_MS, span);
-  head = (t < n - 1) ? t : span - t;
+  return (clk % period) < period / 2 ? 1.0f : 0.0f;
 #endif
-  // Head in own primary, alternating laps in the peer's primary.
-#if LED_CHASE_MODE == 0
-  const uint32_t lapMs = LED_CHASE_STEP_MS * LED_COUNT;
-#else
-  const uint32_t lapMs = LED_CHASE_STEP_MS * (LED_COUNT > 1 ? 2 * (LED_COUNT - 1) : 1);
-#endif
-  uint32_t lap = clk / lapMs;
-  uint32_t color = (lap % 2) ? peer.palette[0] : self.palette[0];
-
-  for (uint8_t i = 0; i < LED_COUNT; i++) {
-    float d = fabsf(i - head);
-#if LED_CHASE_MODE == 0
-    d = fminf(d, n - d);  // circular distance
-#endif
-    float lvl = 1.0f - d / LED_CHASE_TAIL;
-    uint8_t idx = LED_CHASE_REVERSE ? (LED_COUNT - 1 - i) : i;
-    strip.setPixelColor(idx, lvl > 0 ? scaled(color, lvl) : scaled(self.palette[1], 0.3f));
-  }
 }
 
 }  // namespace
 
 void begin() {
-  strip.begin();
-  strip.clear();
-  strip.show();
+  for (uint8_t i = 0; i < 3; i++) {
+    if (!ledcAttach(LEDS[i].pin, LED_PWM_HZ, LED_PWM_BITS)) {
+      Serial.printf("# ledcAttach failed on GPIO%d\n", LEDS[i].pin);
+    }
+    setLevel(i, 0);
+  }
   bootMs = millis();
 }
 
@@ -79,38 +58,19 @@ void update(uint32_t now, uint32_t clk, Zone zone) {
   if ((int32_t)(now - nextFrameMs) < 0) return;
   nextFrameMs = now + LED_FRAME_MS;
 
+#if LED_BOOT_TEST
   if (now - bootMs < BOOT_SPLASH_MS) {
-    // Boot: own color fades in, identifies which unit this is.
-    fill(scaled(self.palette[0], (float)(now - bootMs) / BOOT_SPLASH_MS));
-    strip.show();
+    // Red, yellow, green in turn: confirms each LED is wired to the right pin.
+    uint8_t active = (now - bootMs) * 3 / BOOT_SPLASH_MS;
+    for (uint8_t i = 0; i < 3; i++) setLevel(i, i == active ? 1.0f : 0.0f);
     return;
   }
-
-  if (zone == ZONE_OUT_OF_RANGE) {
-    if (!dark) { strip.clear(); strip.show(); dark = true; }
-    return;
-  }
-  dark = false;
-
-  strip.clear();
-  switch (zone) {
-    case ZONE_FAR:
-#if LED_FAR_ENABLE
-      if ((clk / 600) % 2 == 0) strip.setPixelColor(LED_COUNT / 2, scaled(self.palette[0], LED_FAR_LEVEL));
 #endif
-      break;
-    case ZONE_NEAR:
-#if LED_NEAR_ENABLE
-      fill(scaled(self.palette[1], LED_NEAR_LEVEL * (0.2f + 0.8f * wave(clk, 1200))));
-#endif
-      break;
-    case ZONE_CLOSE:
-      chase(clk);
-      break;
-    default:
-      break;
+
+  for (uint8_t i = 0; i < 3; i++) {
+    bool mine = (zone != ZONE_OUT_OF_RANGE) && (zone - 1 == i);
+    setLevel(i, mine ? blink(clk, LEDS[i].periodMs) : 0.0f);
   }
-  strip.show();
 }
 
 }  // namespace leds

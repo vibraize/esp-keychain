@@ -1,6 +1,6 @@
 # esp-keychain
 
-Two paired ESP32-C3 keychains that sense each other over ESP-NOW and react with an OLED animation and 3 RGB LEDs. Both run the same firmware; only `DEVICE_ID` in `config.h` differs.
+Two paired ESP32-C3 keychains that sense each other over ESP-NOW and react with an OLED animation and 3 indicator LEDs (red, yellow, green). Both run the same firmware; only `DEVICE_ID` in `config.h` differs.
 
 > Status: firmware drafted, **not yet tested on hardware**. See [Untested](#untested--known-unknowns).
 
@@ -12,8 +12,8 @@ esp_keychain/            Arduino sketch folder (name matches the .ino)
   config.h               DEVICE_ID, pins, thresholds, timings, modes
   proximity.h/.cpp       ESP-NOW beacons, RSSI filter, zones, clock sync, RSSI simulator
   display_anim.h/.cpp    OLED state machine and drawing
-  leds.h/.cpp            addressable LED effects (PL9823)
-  themes.h               per-device sprites, palettes, text
+  leds.h/.cpp            red / yellow / green LED fades (PWM)
+  themes.h               per-device sprites and text
 tools/png2xbm.py         convert PNG frames to sprite arrays for themes.h
 ```
 
@@ -23,7 +23,7 @@ tools/png2xbm.py         convert PNG frames to sprite arrays for themes.h
 |---|---|
 | Seeed Studio XIAO ESP32C3 | Onboard LiPo charger (BAT+/BAT- pads on the underside), USB-C for charging and programming, U.FL external antenna |
 | 0.91" 128x32 OLED, SSD1306, I2C | Address assumed 0x3C, confirmed by the boot I2C scan |
-| 3x PL9823-F5 5 mm through-hole addressable RGB LEDs (diffused) | Chained DIN -> DOUT, 100 nF cap at each |
+| 3x plain 5 mm LEDs: red, yellow, green | One resistor each, see [LED resistors](#led-resistors) |
 | 1S 3.7 V LiPo + 3 mm slide switch | See [Battery sizing](#battery-sizing) |
 | Antenna | The one included with the XIAO. **Must be connected**, see notes |
 
@@ -38,32 +38,39 @@ tools/png2xbm.py         convert PNG frames to sprite arrays for themes.h
 | OLED `GND` | XIAO `GND` | |
 | OLED `SDA` | `D4` (GPIO6) | |
 | OLED `SCL` | `D5` (GPIO7) | |
-| PL9823 #1 `VDD` | Switched rail | Same node as `BAT+` |
-| PL9823 #1 `GND` | `GND` | |
-| PL9823 #1 `DIN` | `D2` (GPIO4) | A 220 to 470 Ω series resistor is common practice |
-| PL9823 #1 `DOUT` -> #2 `DIN`, #2 `DOUT` -> #3 `DIN` | | VDD/GND of all three on the switched rail / GND |
-| 100 nF ceramic cap | Across `VDD`-`GND` at each PL9823 | Keep it right at the legs |
+| `D1` (GPIO3) | Resistor -> **red** LED anode (long leg) | Red cathode (short leg, flat side of the rim) -> `GND` |
+| `D2` (GPIO4) | Resistor -> **yellow** LED anode | Yellow cathode -> `GND` |
+| `D3` (GPIO5) | Resistor -> **green** LED anode | Green cathode -> `GND` |
 
 Notes:
-- Running the LEDs from the battery rail keeps 3.3 V data inside the usual WS281x-family logic-high spec of 0.7 x VDD (at most ~2.9 V at 4.2 V). Confirm against the PL9823 datasheet.
+- The LEDs run straight off the GPIO pins (3.3 V), so they don't touch the battery rail.
 - The XIAO's `BAT+`/`BAT-` pads are on the underside. Tin them first, then solder thin wires on quickly so you don't overheat the board.
 - **Charging goes through the switch.** With the switch off the battery is disconnected, so it won't charge from USB. Switch on to charge; the unit runs while charging.
 - **Antenna:** the XIAO ESP32C3 uses an external antenna on a U.FL connector. Without it, range and RSSI will be very poor. Where the antenna sits in the case changes RSSI, so tune thresholds with the antenna in its final position.
-- The LEDs run from the switched battery rail and not from the XIAO `5V` pin. I'm not sure whether that pin is powered when running on battery alone, so I didn't rely on it.
 - **Check the charge current** on the Seeed wiki against your cell. A common rule is to charge at no more than 1C (e.g. ≤ 250 mA for a 250 mAh cell). A cell much smaller than the charge current is a bad idea.
 - Strapping pins on the XIAO ESP32C3 are `D0` (GPIO2), `D8` (GPIO8) and `D9` (GPIO9). Keep extra wiring off them.
-- PL9823 leg order: check the datasheet or seller drawing before soldering. Don't go by leg length alone.
-- A ~100 µF cap across the LED supply near LED #1 is common addressable-LED advice, on top of the 100 nF per LED.
+- If you trim the LED legs before soldering, mark the cathode first. The flat edge on the rim is the backup, but it's hard to see on some LEDs.
 
-### Other through-hole addressable LEDs
+### LED resistors
 
-The firmware defaults to the PL9823-F5. **WS2812D-F5** and **APA106-F5** (or the 8 mm F8 versions) should also work:
+Each LED gets one resistor between its GPIO pin and its anode (long leg). Size it with:
 
-- Each has 4 legs: DIN, VDD, GND, DOUT. The leg order differs between parts and sellers, so check the datasheet for the exact part you buy.
-- Unlike pixel boards, these have no built-in capacitor. Put a 100 nF ceramic cap from VDD to GND right at each LED.
-- Color order varies. `LED_PIXEL_TYPE` defaults to `(NEO_RGB + NEO_KHZ800)`; if the boot color doesn't match the theme's primary color, try `NEO_GRB`. Flat SMD WS2812B pixels use `NEO_GRB`.
-- Check the part's minimum VDD in its datasheet. A LiPo sags to ~3.3 V near empty, so colors may shift or blue may drop out before the board browns out.
-- Diffused lenses look softer and more even than clear ones.
+**R = (3.3 V − Vf) / I**
+
+`Vf` is the LED's forward voltage, from its listing or a multimeter in diode mode. The values below aim for about 5 mA per LED. That's plenty for a 5 mm indicator, easy on the battery, and well inside what a GPIO pin can supply.
+
+| LED | Typical Vf | Resistor | Current |
+|---|---|---|---|
+| Red | 1.8 to 2.0 V | **270 Ω** | ~5 mA |
+| Yellow | 1.9 to 2.1 V | **270 Ω** | ~5 mA |
+| Green, standard (yellow-green, ~565 to 570 nm) | 2.0 to 2.2 V | **220 Ω** | ~5 mA |
+| Green, bright / "true" green (~520 to 525 nm) | 2.8 to 3.2 V | **68 to 100 Ω**, test first | 1 to 7 mA, varies a lot |
+
+- **Which green you have matters.** Bright green LEDs need nearly all of the 3.3 V, so their brightness varies a lot from one LED to the next. They're also much more efficient, so 1 to 2 mA still looks bright. Start at 100 Ω and only go lower if it's too dim. Standard green is the easy choice.
+- **Too dim?** Go down to 150 Ω on red and yellow (~9 mA). Keep each pin around 10 mA or less.
+- **Matching brightness:** the colors won't look equally bright at the same current. Even them out in software with `LED_RED_MAX`, `LED_YELLOW_MAX` and `LED_GREEN_MAX` in `config.h` instead of swapping resistors.
+- Any 1/4 W or 1/8 W through-hole resistor works. Each one only dissipates a few mW.
+- The resistor can go on either leg, but putting it on the GPIO side keeps all three cathodes on one shared ground wire.
 
 ## Toolchain
 
@@ -77,11 +84,10 @@ The firmware defaults to the PL9823-F5. **WS2812D-F5** and **APA106-F5** (or the
 | Library Manager name | Author | Minimum version | Why |
 |---|---|---|---|
 | U8g2 | oliver | 2.34.x | SSD1306 128x32 driver, full-buffer mode |
-| Adafruit NeoPixel | Adafruit | 1.12.0 | PL9823 / WS281x-family LEDs. 1.12.0 is the first release with arduino-esp32 3.x support as far as I know |
 
-The minimum versions are from memory and I couldn't check the current releases from here. **TODO:** once you install, write the exact versions you used in this table so you can rebuild the same thing later.
+The minimum version is from memory and I couldn't check the current releases from here. **TODO:** once you install, write the exact version you used in this table so you can rebuild the same thing later.
 
-Why NeoPixel and not FastLED: it's only 3 pixels, NeoPixel's ESP32 path goes through the core's own RMT driver, and FastLED's ESP32 RMT backend has had compatibility churn across IDF 5 / core 3.x. FastLED would give nicer color math, but nothing here needs it.
+The LEDs use the esp32 core's built-in PWM (`ledcAttach` / `ledcWrite`, core 3.x API), so they need no library.
 
 ## Flashing
 
@@ -117,9 +123,9 @@ Use `DEBUG_SERIAL 1` and **Tools > Serial Plotter**. It plots `raw`, `smooth`, `
 5. **Too sluggish:** raise `RSSI_EMA_ALPHA` (toward 0.5) or lower `RSSI_MEDIAN_N`.
 6. **Too jumpy:** lower `RSSI_EMA_ALPHA` (0.2) or raise `RSSI_MEDIAN_N` (7 to 9). The median kills single-packet spikes, the EMA smooths the rest.
 7. **Drops out too easily at range:** raise `PEER_TIMEOUT_MS`. With fast beacons at 150 ms, 2 s means ~13 missed packets in a row.
-8. **Battery:** lower `LED_MAX_BRIGHTNESS`, set `LED_FAR_ENABLE` / `LED_NEAR_ENABLE` to 0, shorten `OLED_IDLE_BLANK_MS`, try `CPU_FREQ_MHZ 80`.
+8. **Battery:** lower `LED_RED_MAX` / `LED_YELLOW_MAX` / `LED_GREEN_MAX`, shorten `OLED_IDLE_BLANK_MS`, try `CPU_FREQ_MHZ 80`. The radio uses far more than the LEDs either way.
 9. **OLED upside down:** `OLED_FLIP 1`. **Wrong address:** set `OLED_I2C_ADDR` to what the boot scan prints.
-10. **LED chase:** `LED_CHASE_MODE 0` for a loop/triangle layout, `1` (ping-pong) for a row. `LED_CHASE_REVERSE` flips direction.
+10. **LED blink speed:** `LED_RED_PERIOD_MS`, `LED_YELLOW_PERIOD_MS`, `LED_GREEN_PERIOD_MS` set one full on+off cycle for each. `LED_FADE 0` switches from smooth fades to a hard on/off blink.
 
 Body blocking matters a lot at 2.4 GHz. Expect RSSI to shift by 10 dB or more depending on how the keychain is held, so leave generous gaps between thresholds.
 
@@ -127,12 +133,14 @@ Body blocking matters a lot at 2.4 GHz. Expect RSSI to shift by 10 dB or more de
 
 | Zone | OLED | LEDs |
 |---|---|---|
-| OUT_OF_RANGE | dim idle sprite for `OLED_IDLE_BLANK_MS`, then panel off | off |
-| FAR | own sprite slow blink, 1 signal bar | middle LED faint blink |
-| NEAR | sprite with pulsing rings + contrast pulse, 2 bars | soft breathing |
-| CLOSE | own + peer's sprite swaying with sparkles, theme message every 6 s | chase alternating both theme colors |
+| OUT_OF_RANGE | dim idle sprite for `OLED_IDLE_BLANK_MS`, then panel off | all off |
+| FAR | own sprite slow blink, 1 signal bar | **red** slow fade, 2.4 s cycle |
+| NEAR | sprite with pulsing rings + contrast pulse, 2 bars | **yellow** fade, 1.2 s cycle |
+| CLOSE | own + peer's sprite swaying with sparkles, theme message every 6 s | **green** fast fade, 0.5 s cycle |
 
-Beacons go out every `BEACON_SLOW_MS` (500 ms) until the peer is heard, then every `BEACON_FAST_MS` (150 ms), with a small random jitter. In CLOSE, device 1 locks its animation clock to device 0's so both units animate in step.
+Only one LED is lit at a time. At boot, red, yellow and green light in turn as a wiring check (`LED_BOOT_TEST`).
+
+Beacons go out every `BEACON_SLOW_MS` (500 ms) until the peer is heard, then every `BEACON_FAST_MS` (150 ms), with a small random jitter. In CLOSE, device 1 locks its animation clock to device 0's so both units animate in step, green LEDs included.
 
 ## Battery sizing
 
@@ -142,9 +150,9 @@ The ESP-NOW receiver is on continuously, which dominates current draw. Rough est
 |---|---|
 | ESP32-C3 with WiFi RX always on | on the order of 80 mA (Espressif datasheet RX figures) |
 | OLED 128x32 | a few mA up to ~20 mA depending on lit pixels, ~0 when off |
-| 3x PL9823 at `LED_MAX_BRIGHTNESS 40` | ~1 mA each idle, up to ~10 to 15 mA total while animating |
+| LEDs | one at a time, ~5 mA peak, ~2 to 3 mA average while fading |
 
-Call it ~90 to 110 mA while active. Runtime ≈ capacity x 0.8 / current:
+Call it ~85 to 105 mA while active. Runtime ≈ capacity x 0.8 / current:
 
 | LiPo | Runtime estimate |
 |---|---|
@@ -165,7 +173,7 @@ The slide switch is the real power saver: off in a bag, on when you want them to
 
 ## Untested / known unknowns
 
-- Nothing has run on hardware. The code was syntax-checked on a PC with stub headers that copy the arduino-esp32 3.x, U8g2 and NeoPixel function signatures. That proves it's valid C++, not that the APIs behave as expected on the C3.
+- Nothing has run on hardware. The code was syntax-checked on a PC with stub headers that copy the arduino-esp32 3.x (including the `ledcAttach` / `ledcWrite` PWM API) and U8g2 function signatures. That proves it's valid C++, not that the APIs behave as expected on the C3.
 - Not compiled against the real esp32 core or libraries.
 - OLED I2C address, panel orientation and whether contrast changes are visible on this module.
 - `esp_wifi_set_channel` after `WiFi.mode(WIFI_STA)` without associating, which is the usual ESP-NOW pattern but unverified on this board.
@@ -173,4 +181,5 @@ The slide switch is the real power saver: off in a bag, on when you want them to
 - Calling `Wire.begin()` for the I2C scan before U8g2 calls it again (expected to only log a warning on core 3.x).
 - Power path: XIAO battery charging, LEDs on the battery rail, behavior near empty.
 - `CPU_FREQ_MHZ 80` with USB CDC.
+- LED resistor values are calculated from typical forward voltages, not measured on your LEDs.
 - Each full OLED frame blocks for roughly 10 to 15 ms of I2C at 400 kHz. Radio receive runs in the WiFi task, so packets aren't lost, but the loop does pause during the transfer.
