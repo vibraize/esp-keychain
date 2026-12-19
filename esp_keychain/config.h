@@ -31,8 +31,10 @@
 #define PIN_SDA 20             // D7 (UART RX pin, free since Serial runs over USB)
 #define PIN_SCL 10             // D10
 #define PIN_LED_RED 3          // D1
-#define PIN_LED_YELLOW 4       // D2
-#define PIN_LED_GREEN 5        // D3
+#define PIN_LED_YELLOW 7       // D5
+#define PIN_LED_GREEN 6        // D4
+// Don't move an LED to D6 (GPIO21, UART TX): the boot ROM drives it high at
+// every reset and sleep wake, which would flash the LED.
 
 // ---------------------------------------------------------------------------
 // OLED (SSD1306 128x32)

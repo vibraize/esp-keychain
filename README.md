@@ -39,8 +39,8 @@ tools/png2xbm.py         convert PNG frames to sprite arrays for themes.h
 | OLED `SDA` | `D7` (GPIO20) | The data pin |
 | OLED `SCL` | `D10` (GPIO10) | The clock pin. Some modules label it `SCK` |
 | `D1` (GPIO3) | Resistor -> **red** LED anode (long leg) | Red cathode (short leg, flat side of the rim) -> `GND` |
-| `D2` (GPIO4) | Resistor -> **yellow** LED anode | Yellow cathode -> `GND` |
-| `D3` (GPIO5) | Resistor -> **green** LED anode | Green cathode -> `GND` |
+| `D5` (GPIO7) | Resistor -> **yellow** LED anode | Yellow cathode -> `GND` |
+| `D4` (GPIO6) | Resistor -> **green** LED anode | Green cathode -> `GND` |
 
 Notes:
 - The LEDs run straight off the GPIO pins (3.3 V), so they don't touch the battery rail.
@@ -52,6 +52,7 @@ Notes:
 - **Check the charge current** on the Seeed wiki against your cell. A common rule is to charge at no more than 1C (e.g. ≤ 250 mA for a 250 mAh cell). A cell much smaller than the charge current is a bad idea.
 - OLED layout: with the OLED header standing next to the XIAO edge, its pins line up as `GND` -> XIAO `GND`, `VCC` -> `3V3`, `SCK` -> `D10`, `SDA` -> `D7`. `D9` and `D8` sit between them unused.
 - Strapping pins on the XIAO ESP32C3 are `D0` (GPIO2), `D8` (GPIO8) and `D9` (GPIO9, also the **B** button). Nothing is wired to them.
+- Don't put an LED on `D6` (GPIO21, UART TX). The chip's boot code drives that pin high at every reset and every sleep check-in, so the LED would flash.
 - `D7` is the board's UART RX pin. It's free because the Serial Monitor runs over USB.
 - If you trim the LED legs before soldering, mark the cathode first. The flat edge on the rim is the backup, but it's hard to see on some LEDs.
 
@@ -62,8 +63,8 @@ Notes:
 | LED | Pin | Resistor | Bench result |
 |---|---|---|---|
 | Red | `D1` | 270 Ω | very bright at 100 Ω, so it behaves like a normal ~2 V red despite the 2.8 to 3.6 V listing |
-| Yellow | `D2` | 270 Ω | good brightness |
-| Green | `D3` | 100 Ω | dim but acceptable (high-Vf green) |
+| Yellow | `D5` | 270 Ω | good brightness |
+| Green | `D4` | 100 Ω | dim but acceptable (high-Vf green) |
 
 Red will likely still look brightest. Balance it with `LED_RED_MAX` in `config.h` (try 0.4 to 0.6) rather than changing resistors.
 
