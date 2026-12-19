@@ -53,6 +53,18 @@ Notes:
 
 ### LED resistors
 
+**Values used in this build** (chosen by bench test on the actual LEDs):
+
+| LED | Pin | Resistor | Bench result |
+|---|---|---|---|
+| Red | `D1` | 270 Ω | very bright at 100 Ω, so it behaves like a normal ~2 V red despite the 2.8 to 3.6 V listing |
+| Yellow | `D2` | 270 Ω | good brightness |
+| Green | `D3` | 100 Ω | dim but acceptable (high-Vf green) |
+
+Red will likely still look brightest. Balance it with `LED_RED_MAX` in `config.h` (try 0.4 to 0.6) rather than changing resistors.
+
+The rest of this section explains how to size them if you swap LEDs.
+
 Each LED gets one resistor between its GPIO pin and its anode (long leg). Size it with:
 
 **R = (3.3 V − Vf) / I**
