@@ -36,8 +36,8 @@ tools/png2xbm.py         convert PNG frames to sprite arrays for themes.h
 | LiPo - | XIAO `BAT-` pad | |
 | OLED `VCC` | XIAO `3V3` | Most SSD1306 modules accept 3.3 V; check yours |
 | OLED `GND` | XIAO `GND` | |
-| OLED `SDA` | `D4` (GPIO6) | |
-| OLED `SCL` | `D5` (GPIO7) | |
+| OLED `SDA` | `D4` (GPIO6) | The data pin |
+| OLED `SCL` | `D5` (GPIO7) | The clock pin. Some modules label it `SCK` |
 | `D1` (GPIO3) | Resistor -> **red** LED anode (long leg) | Red cathode (short leg, flat side of the rim) -> `GND` |
 | `D2` (GPIO4) | Resistor -> **yellow** LED anode | Yellow cathode -> `GND` |
 | `D3` (GPIO5) | Resistor -> **green** LED anode | Green cathode -> `GND` |
