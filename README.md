@@ -36,8 +36,8 @@ tools/png2xbm.py         convert PNG frames to sprite arrays for themes.h
 | LiPo - | XIAO `BAT-` pad | |
 | OLED `VCC` | XIAO `3V3` | Most SSD1306 modules accept 3.3 V; check yours |
 | OLED `GND` | XIAO `GND` | |
-| OLED `SDA` | `D4` (GPIO6) | The data pin |
-| OLED `SCL` | `D5` (GPIO7) | The clock pin. Some modules label it `SCK` |
+| OLED `SDA` | `D7` (GPIO20) | The data pin |
+| OLED `SCL` | `D9` (GPIO9) | The clock pin. Some modules label it `SCK` |
 | `D1` (GPIO3) | Resistor -> **red** LED anode (long leg) | Red cathode (short leg, flat side of the rim) -> `GND` |
 | `D2` (GPIO4) | Resistor -> **yellow** LED anode | Yellow cathode -> `GND` |
 | `D3` (GPIO5) | Resistor -> **green** LED anode | Green cathode -> `GND` |
@@ -50,7 +50,9 @@ Notes:
 - A small JST pigtail between battery and pads is worth it: unplugging it is the only true "off", for storage or shipping.
 - **Antenna:** the XIAO ESP32C3 uses an external antenna on a U.FL connector. Without it, range and RSSI will be very poor. Where the antenna sits in the case changes RSSI, so tune thresholds with the antenna in its final position.
 - **Check the charge current** on the Seeed wiki against your cell. A common rule is to charge at no more than 1C (e.g. ≤ 250 mA for a 250 mAh cell). A cell much smaller than the charge current is a bad idea.
-- Strapping pins on the XIAO ESP32C3 are `D0` (GPIO2), `D8` (GPIO8) and `D9` (GPIO9). Keep extra wiring off them.
+- Strapping pins on the XIAO ESP32C3 are `D0` (GPIO2), `D8` (GPIO8) and `D9` (GPIO9). The OLED clock on `D9` is fine: GPIO9 only has to be high at power-up, and the pull-up resistors on the OLED module keep it high. Leave `D0` and `D8` unused.
+- `D9` is also the XIAO's **B** (BOOT) button. Pressing it while running only glitches one OLED frame. Holding it at power-up or reset puts the board in upload mode, as intended.
+- `D7` is the board's UART RX pin. It's free because the Serial Monitor runs over USB.
 - If you trim the LED legs before soldering, mark the cathode first. The flat edge on the rim is the backup, but it's hard to see on some LEDs.
 
 ### LED resistors

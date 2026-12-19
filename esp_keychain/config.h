@@ -26,10 +26,11 @@
 
 // ---------------------------------------------------------------------------
 // Pins: Seeed XIAO ESP32C3. GPIO numbers, silkscreen label in comments.
-// Avoid strapping pins D0 (GPIO2), D8 (GPIO8), D9 (GPIO9).
+// Strapping pins: D0 (GPIO2), D8 (GPIO8), D9 (GPIO9). D9 is used for SCL anyway:
+// GPIO9 only needs to be high at power-up, and the OLED's I2C pull-up keeps it high.
 // ---------------------------------------------------------------------------
-#define PIN_SDA 6              // D4
-#define PIN_SCL 7              // D5
+#define PIN_SDA 20             // D7 (UART RX pin, free since Serial runs over USB)
+#define PIN_SCL 9              // D9 (also the XIAO BOOT button)
 #define PIN_LED_RED 3          // D1
 #define PIN_LED_YELLOW 4       // D2
 #define PIN_LED_GREEN 5        // D3
