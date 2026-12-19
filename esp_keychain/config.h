@@ -76,6 +76,19 @@
 #define BEACON_FAST_MS 150     // peer heard
 #define BEACON_JITTER_MS 30    // random extra delay so both units don't stay in lockstep
 #define PEER_TIMEOUT_MS 2000   // no packet for this long -> OUT_OF_RANGE
+#define BEACON_SCAN_MS 100     // beacon rate during a sleep-wake listen window
+
+// ---------------------------------------------------------------------------
+// Sleep (no power switch, battery always connected). After SLEEP_AFTER_MS out
+// of range the unit deep-sleeps. Every SLEEP_INTERVAL_MS (+/- SLEEP_JITTER_MS)
+// it wakes, beacons and listens for SCAN_WINDOW_MS, and stays awake only if
+// the peer is heard at FAR strength or better. See README "Sleep and battery".
+// ---------------------------------------------------------------------------
+#define SLEEP_ENABLE 1         // 0 while developing: deep sleep drops the USB serial port
+#define SLEEP_AFTER_MS 300000UL // 5 min out of range
+#define SLEEP_INTERVAL_MS 15000 // longer = better battery, slower to notice the peer
+#define SLEEP_JITTER_MS 5000   // random spread so two sleeping units drift into each other's windows
+#define SCAN_WINDOW_MS 1200    // listen time per wake
 
 // ---------------------------------------------------------------------------
 // RSSI filtering: median of last N, then EMA. N=1 disables median, alpha=1 disables EMA.
@@ -103,6 +116,9 @@
 // ---------------------------------------------------------------------------
 #if DEVICE_ID != 0 && DEVICE_ID != 1
 #error "DEVICE_ID must be 0 or 1"
+#endif
+#if SLEEP_JITTER_MS >= SLEEP_INTERVAL_MS
+#error "SLEEP_JITTER_MS must be smaller than SLEEP_INTERVAL_MS"
 #endif
 #if RSSI_MEDIAN_N < 1 || RSSI_MEDIAN_N > 15
 #error "RSSI_MEDIAN_N must be 1..15"

@@ -13,6 +13,7 @@ esp_keychain/            Arduino sketch folder (name matches the .ino)
   proximity.h/.cpp       ESP-NOW beacons, RSSI filter, zones, clock sync, RSSI simulator
   display_anim.h/.cpp    OLED state machine and drawing
   leds.h/.cpp            red / yellow / green LED fades (PWM)
+  power.h/.cpp           deep sleep after 5 min out of range, timed wake-and-listen
   themes.h               per-device sprites and text
 tools/png2xbm.py         convert PNG frames to sprite arrays for themes.h
 ```
@@ -24,16 +25,15 @@ tools/png2xbm.py         convert PNG frames to sprite arrays for themes.h
 | Seeed Studio XIAO ESP32C3 | Onboard LiPo charger (BAT+/BAT- pads on the underside), USB-C for charging and programming, U.FL external antenna |
 | 0.91" 128x32 OLED, SSD1306, I2C | Address assumed 0x3C, confirmed by the boot I2C scan |
 | 3x plain 5 mm LEDs: red, yellow, green | One resistor each, see [LED resistors](#led-resistors) |
-| 1S 3.7 V LiPo + 3 mm slide switch | See [Battery sizing](#battery-sizing) |
+| 1S 3.7 V LiPo **with protection circuit (PCM)** | Always connected, no power switch. See [Sleep and battery](#sleep-and-battery) |
 | Antenna | The one included with the XIAO. **Must be connected**, see notes |
 
 ### Wiring
 
 | From | To | Notes |
 |---|---|---|
-| LiPo + | Slide switch | |
-| Slide switch | **Switched rail** -> XIAO `BAT+` pad | Raw LiPo voltage, ~3.0 to 4.2 V |
-| LiPo - | XIAO `BAT-` pad | Common ground for everything |
+| LiPo + | XIAO `BAT+` pad | Raw LiPo voltage, ~3.0 to 4.2 V |
+| LiPo - | XIAO `BAT-` pad | |
 | OLED `VCC` | XIAO `3V3` | Most SSD1306 modules accept 3.3 V; check yours |
 | OLED `GND` | XIAO `GND` | |
 | OLED `SDA` | `D4` (GPIO6) | |
@@ -45,7 +45,9 @@ tools/png2xbm.py         convert PNG frames to sprite arrays for themes.h
 Notes:
 - The LEDs run straight off the GPIO pins (3.3 V), so they don't touch the battery rail.
 - The XIAO's `BAT+`/`BAT-` pads are on the underside. Tin them first, then solder thin wires on quickly so you don't overheat the board.
-- **Charging goes through the switch.** With the switch off the battery is disconnected, so it won't charge from USB. Switch on to charge; the unit runs while charging.
+- **No power switch.** The battery stays connected and the firmware sleeps on its own (see [Sleep and battery](#sleep-and-battery)). It charges whenever USB is plugged in.
+- The battery's protection circuit is what stops it being drained to damage if a keychain is forgotten for weeks, so don't skip it.
+- A small JST pigtail between battery and pads is worth it: unplugging it is the only true "off", for storage or shipping.
 - **Antenna:** the XIAO ESP32C3 uses an external antenna on a U.FL connector. Without it, range and RSSI will be very poor. Where the antenna sits in the case changes RSSI, so tune thresholds with the antenna in its final position.
 - **Check the charge current** on the Seeed wiki against your cell. A common rule is to charge at no more than 1C (e.g. ≤ 250 mA for a 250 mAh cell). A cell much smaller than the charge current is a bad idea.
 - Strapping pins on the XIAO ESP32C3 are `D0` (GPIO2), `D8` (GPIO8) and `D9` (GPIO9). Keep extra wiring off them.
@@ -111,11 +113,11 @@ Do this once per keychain.
 1. Open `esp_keychain/esp_keychain.ino` in Arduino IDE.
 2. In `config.h` set `#define DEVICE_ID 0`.
 3. Select **Tools > Board > esp32 > XIAO_ESP32C3**, check **USB CDC On Boot: Enabled**, pick the port.
-4. Plug in USB-C. The battery switch can be on or off.
-5. Upload. If the upload won't start or the port disappears, hold **B** (BOOT), tap **R** (RESET), release **B**, then upload again.
+4. Plug in USB-C. While developing, set `SLEEP_ENABLE 0` in `config.h`: a sleeping board drops off USB and the upload can't find the port.
+5. Upload. If the upload won't start or the port disappears (for example the board is asleep), hold **B** (BOOT), tap **R** (RESET), release **B**, then upload again.
 6. Open the Serial Monitor at 115200 and check the boot lines: `# I2C devices: 0x3C` and `# esp_keychain DEVICE_ID=0`.
 7. Put a label on this unit. Change `DEVICE_ID` to `1` and repeat with the second board.
-8. When you're done with both, set `DEBUG_SERIAL 0` and `DEBUG_I2C_SCAN 0` if you want quieter output (optional).
+8. For the final flash of both units, set `SLEEP_ENABLE 1`. Optionally set `DEBUG_SERIAL 0` and `DEBUG_I2C_SCAN 0` for quieter output.
 
 ## Testing with one board (SIMULATE_RSSI)
 
@@ -140,7 +142,8 @@ Use `DEBUG_SERIAL 1` and **Tools > Serial Plotter**. It plots `raw`, `smooth`, `
 7. **Drops out too easily at range:** raise `PEER_TIMEOUT_MS`. With fast beacons at 150 ms, 2 s means ~13 missed packets in a row.
 8. **Battery:** lower `LED_RED_MAX` / `LED_YELLOW_MAX` / `LED_GREEN_MAX`, shorten `OLED_IDLE_BLANK_MS`, try `CPU_FREQ_MHZ 80`. The radio uses far more than the LEDs either way.
 9. **OLED upside down:** `OLED_FLIP 1`. **Wrong address:** set `OLED_I2C_ADDR` to what the boot scan prints.
-10. **LED blink speed:** `LED_RED_PERIOD_MS`, `LED_YELLOW_PERIOD_MS`, `LED_GREEN_PERIOD_MS` set one full on+off cycle for each. `LED_FADE 0` switches from smooth fades to a hard on/off blink.
+10. **Sleep:** `SLEEP_AFTER_MS` (default 5 min), `SLEEP_INTERVAL_MS`, `SCAN_WINDOW_MS`. See [Sleep and battery](#sleep-and-battery) for the trade-off.
+11. **LED blink speed:** `LED_RED_PERIOD_MS`, `LED_YELLOW_PERIOD_MS`, `LED_GREEN_PERIOD_MS` set one full on+off cycle for each. `LED_FADE 0` switches from smooth fades to a hard on/off blink.
 
 Body blocking matters a lot at 2.4 GHz. Expect RSSI to shift by 10 dB or more depending on how the keychain is held, so leave generous gaps between thresholds.
 
@@ -153,31 +156,54 @@ Body blocking matters a lot at 2.4 GHz. Expect RSSI to shift by 10 dB or more de
 | NEAR | sprite with pulsing rings + contrast pulse, 2 bars | **yellow** fade, 1.2 s cycle |
 | CLOSE | own + peer's sprite swaying with sparkles, theme message every 6 s | **green** fast fade, 0.5 s cycle |
 
+After 5 minutes out of range the unit goes to sleep: OLED and LEDs off. It wakes by itself when the other keychain comes back in range (see below), straight into the animation with no boot screen.
+
 Only one LED is lit at a time. At boot, red, yellow and green light in turn as a wiring check (`LED_BOOT_TEST`).
 
 Beacons go out every `BEACON_SLOW_MS` (500 ms) until the peer is heard, then every `BEACON_FAST_MS` (150 ms), with a small random jitter. In CLOSE, device 1 locks its animation clock to device 0's so both units animate in step, green LEDs included.
 
-## Battery sizing
+## Sleep and battery
 
-The ESP-NOW receiver is on continuously, which dominates current draw. Rough estimate, **to be measured**:
+There's no power switch. The keychains manage power themselves:
 
-| Load | Estimate |
+1. **Awake:** the radio listens continuously, so this is where the battery goes.
+2. **Going to sleep:** after `SLEEP_AFTER_MS` (5 min) with the peer out of range, the OLED and LEDs turn off and the ESP32 goes into deep sleep.
+3. **Checking in:** every `SLEEP_INTERVAL_MS` (15 s, randomly ±5 s) it wakes, beacons fast and listens for `SCAN_WINDOW_MS` (1.2 s).
+4. **Waking up:** if it hears the other keychain at FAR strength or better, it stays awake and the animation starts. Otherwise it goes straight back to sleep.
+
+A sleeping chip can't hear the radio, so this timed check-in is the only way to wake without a button. That makes two cases:
+
+- **One keychain awake, one asleep:** the sleeping one notices within one check-in, at most ~20 s.
+- **Both asleep:** they only find each other when their listen windows happen to overlap. The random ±5 s spread makes that happen eventually instead of never. With the defaults it takes about 1.5 min on average, sometimes longer.
+
+### Current draw (estimates, to be measured)
+
+| State | Estimate |
 |---|---|
-| ESP32-C3 with WiFi RX always on | on the order of 80 mA (Espressif datasheet RX figures) |
-| OLED 128x32 | a few mA up to ~20 mA depending on lit pixels, ~0 when off |
-| LEDs | one at a time, ~5 mA peak, ~2 to 3 mA average while fading |
+| Awake: ESP32-C3 with WiFi RX on | on the order of 80 mA (Espressif datasheet RX figures) |
+| Awake: OLED 128x32 | a few mA up to ~20 mA depending on lit pixels, ~0 when off |
+| Awake: LEDs | one at a time, ~5 mA peak, ~2 to 3 mA average while fading |
+| Asleep between check-ins | tens of µA for the XIAO board, plus the OLED in standby. Not measured |
+| Each check-in | ~1.2 s listening plus boot and radio start-up (guessing 0.3 to 0.5 s) at ~80 mA |
 
-Call it ~85 to 105 mA while active. Runtime ≈ capacity x 0.8 / current:
+Awake comes to roughly 85 to 105 mA. Asleep, the check-ins dominate: with the defaults the radio is on about 10% of the time, so roughly **8 to 9 mA average**.
 
-| LiPo | Runtime estimate |
-|---|---|
-| 250 mAh | ~2 h |
-| 500 mAh | ~4 h |
-| 1000 mAh | ~8 h |
+### Runtime on a 500 mAh cell (capacity x 0.8 / current)
 
-LiPo names give size: `503035` = 5.0 mm thick, 30 mm wide, 35 mm long. A matchbox is roughly 50 x 35 x 15 mm, so a ~500 mAh pouch (e.g. 503035 or 603040 class) is likely the largest that fits next to the board. Measure the box before ordering. The XIAO is about 21 x 17.5 mm, and with no separate charger module there is more room for the cell. Buy one with a protection circuit (PCM). The XIAO has solder pads and no JST connector, so either solder the leads directly or add a small JST pigtail.
+| Setting | Average draw | Runtime | Both-asleep wake time (average) |
+|---|---|---|---|
+| Fully awake | ~95 mA | ~4 h | n/a |
+| Asleep, `SLEEP_INTERVAL_MS 15000` (default) | ~8.5 mA | ~2 days | ~1.5 min |
+| Asleep, `SLEEP_INTERVAL_MS 30000` | ~4.3 mA | ~4 days | ~6 min |
+| Asleep, `SLEEP_INTERVAL_MS 60000` | ~2.2 mA | ~7 days | ~25 min |
 
-The slide switch is the real power saver: off in a bag, on when you want them to find each other. Measure actual draw with a multimeter in series with the switch before picking the final cell. The XIAO has no built-in battery voltage reading; a resistor divider into an analog pin can add one later.
+Longer intervals save battery but take longer to notice each other. `SCAN_WINDOW_MS` scales both ways too: a longer window wakes faster and costs more. Measure actual draw with a multimeter in series with the battery, both awake and asleep, before settling on these.
+
+The XIAO has no built-in battery voltage reading; a resistor divider into an analog pin could add a low-battery warning later.
+
+### Choosing a cell
+
+LiPo names give size: `503035` = 5.0 mm thick, 30 mm wide, 35 mm long. A matchbox is roughly 50 x 35 x 15 mm, so a ~500 mAh pouch (e.g. 503035 or 603040 class) is likely the largest that fits next to the board. Measure the box before ordering. The XIAO is about 21 x 17.5 mm. Buy one with a protection circuit (PCM). The XIAO has solder pads and no JST connector, so either solder the leads directly or add a small JST pigtail.
 
 ## Adding a theme
 
@@ -194,7 +220,9 @@ The slide switch is the real power saver: off in a bag, on when you want them to
 - `esp_wifi_set_channel` after `WiFi.mode(WIFI_STA)` without associating, which is the usual ESP-NOW pattern but unverified on this board.
 - RSSI threshold values: starting points only.
 - Calling `Wire.begin()` for the I2C scan before U8g2 calls it again (expected to only log a warning on core 3.x).
-- Power path: XIAO battery charging, LEDs on the battery rail, behavior near empty.
+- Power path: XIAO battery charging, behavior near empty.
+- Deep sleep and timer wake on the XIAO: actual sleep current, boot-plus-radio time per check-in, and whether the OLED holds its off state through sleep.
+- Sleep timing numbers above are estimates from typical figures, not measurements.
 - `CPU_FREQ_MHZ 80` with USB CDC.
 - LED resistor values are calculated from typical forward voltages, not measured on your LEDs.
 - Each full OLED frame blocks for roughly 10 to 15 ms of I2C at 400 kHz. Radio receive runs in the WiFi task, so packets aren't lost, but the loop does pause during the transfer.

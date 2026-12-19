@@ -21,6 +21,7 @@ const Led LEDS[3] = {
 constexpr uint32_t DUTY_MAX = (1u << LED_PWM_BITS) - 1;
 
 uint32_t bootMs = 0;
+bool bootTestActive = false;
 uint32_t nextFrameMs = 0;
 uint32_t lastDuty[3] = {UINT32_MAX, UINT32_MAX, UINT32_MAX};
 
@@ -44,7 +45,7 @@ float blink(uint32_t clk, uint32_t period) {
 
 }  // namespace
 
-void begin() {
+void begin(bool bootTest) {
   for (uint8_t i = 0; i < 3; i++) {
     if (!ledcAttach(LEDS[i].pin, LED_PWM_HZ, LED_PWM_BITS)) {
       Serial.printf("# ledcAttach failed on GPIO%d\n", LEDS[i].pin);
@@ -52,6 +53,11 @@ void begin() {
     setLevel(i, 0);
   }
   bootMs = millis();
+  bootTestActive = bootTest && LED_BOOT_TEST;
+}
+
+void off() {
+  for (uint8_t i = 0; i < 3; i++) setLevel(i, 0);
 }
 
 void update(uint32_t now, uint32_t clk, Zone zone) {
@@ -59,7 +65,7 @@ void update(uint32_t now, uint32_t clk, Zone zone) {
   nextFrameMs = now + LED_FRAME_MS;
 
 #if LED_BOOT_TEST
-  if (now - bootMs < BOOT_SPLASH_MS) {
+  if (bootTestActive && now - bootMs < BOOT_SPLASH_MS) {
     // Red, yellow, green in turn: confirms each LED is wired to the right pin.
     uint8_t active = (now - bootMs) * 3 / BOOT_SPLASH_MS;
     for (uint8_t i = 0; i < 3; i++) setLevel(i, i == active ? 1.0f : 0.0f);

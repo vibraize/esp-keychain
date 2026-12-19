@@ -4,6 +4,7 @@
 #include "config.h"
 #include "display_anim.h"
 #include "leds.h"
+#include "power.h"
 #include "proximity.h"
 
 #if DEBUG_SERIAL
@@ -31,9 +32,12 @@ static void debugPrint(uint32_t now) {
 void setup() {
   Serial.begin(115200);
   // No wait-for-Serial: on battery there is no host and the units must start anyway.
-  leds::begin();
-  anim::begin();
+  bool sleepWake = power::wokeFromSleep();
   prox::begin();
+  if (sleepWake) power::scanOrSleep();  // returns only if the peer is in range
+  leds::begin(!sleepWake);
+  anim::begin(!sleepWake);
+  power::begin(millis());
   Serial.printf("# esp_keychain DEVICE_ID=%d channel=%d\n", DEVICE_ID, ESPNOW_CHANNEL);
 }
 
@@ -44,6 +48,7 @@ void loop() {
   uint32_t clk = prox::animClock(now);
   anim::update(now, clk, z);
   leds::update(now, clk, z);
+  power::update(now, z);
 #if DEBUG_SERIAL
   debugPrint(now);
 #endif

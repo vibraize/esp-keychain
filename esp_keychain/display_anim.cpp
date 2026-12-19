@@ -146,7 +146,7 @@ void enter(State s, uint32_t now) {
 
 }  // namespace
 
-void begin() {
+void begin(bool splash) {
 #if DEBUG_I2C_SCAN
   Wire.begin(PIN_SDA, PIN_SCL);
   Serial.print("# I2C devices:");
@@ -162,7 +162,13 @@ void begin() {
   u8g2.begin();
   contrast = 0;
   setContrast(OLED_CONTRAST_MAX);
-  enter(ST_BOOT, millis());
+  enter(splash ? ST_BOOT : ST_IDLE, millis());
+}
+
+void sleep() {
+  // The XIAO keeps 3V3 up in deep sleep, so the panel holds this state while asleep.
+  u8g2.setPowerSave(1);
+  panelOn = false;
 }
 
 void update(uint32_t now, uint32_t clk, Zone zone) {

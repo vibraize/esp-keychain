@@ -64,6 +64,7 @@ uint8_t medCount = 0, medIdx = 0;
 
 uint32_t seq = 0;
 uint32_t nextBeaconMs = 0;
+bool scanMode = false;
 
 bool clockSynced = false;
 int32_t clockOffset = 0;  // leader clock - local millis()
@@ -255,10 +256,15 @@ void update(uint32_t now) {
 #if !SIMULATE_RSSI
   if ((int32_t)(now - nextBeaconMs) >= 0) {
     sendBeacon(now);
-    uint32_t interval = havePeer ? BEACON_FAST_MS : BEACON_SLOW_MS;
+    uint32_t interval = scanMode ? BEACON_SCAN_MS : (havePeer ? BEACON_FAST_MS : BEACON_SLOW_MS);
     nextBeaconMs = now + interval + random(0, BEACON_JITTER_MS + 1);
   }
 #endif
+}
+
+void setScanMode(bool on) {
+  scanMode = on;
+  nextBeaconMs = millis();  // send right away
 }
 
 Zone zone() { return curZone; }

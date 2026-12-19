@@ -23,6 +23,9 @@ float smoothedRssi();       // filtered value, -100 if no peer
 // Animation clock: millis() locally, or the leader's clock when synced.
 uint32_t animClock(uint32_t now);
 
+// Scan mode beacons every BEACON_SCAN_MS, used during a sleep-wake listen window.
+void setScanMode(bool on);
+
 const char* zoneName(Zone z);
 
 }  // namespace prox
