@@ -33,9 +33,9 @@ void setup() {
   Serial.begin(115200);
   // No wait-for-Serial: on battery there is no host and the units must start anyway.
   bool sleepWake = power::wokeFromSleep();
+  leds::begin(!sleepWake);  // first, so the LED pins are driven low as early as possible
   prox::begin();
   if (sleepWake) power::scanOrSleep();  // returns only if the peer is in range
-  leds::begin(!sleepWake);
   anim::begin(!sleepWake);
   power::begin(millis());
   Serial.printf("# esp_keychain DEVICE_ID=%d channel=%d\n", DEVICE_ID, ESPNOW_CHANNEL);

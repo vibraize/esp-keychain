@@ -12,6 +12,9 @@ esp_keychain/debug.cfg
 esp_keychain/debug_custom.json
 esp_keychain/*.svd
 
+# Private per-build settings (recipient names etc.)
+esp_keychain/local.h
+
 # Editors / OS
 .vscode/
 .idea/

@@ -22,6 +22,7 @@ constexpr uint32_t DUTY_MAX = (1u << LED_PWM_BITS) - 1;
 
 uint32_t bootMs = 0;
 bool bootTestActive = false;
+bool bootStarted = false;
 uint32_t nextFrameMs = 0;
 uint32_t lastDuty[3] = {UINT32_MAX, UINT32_MAX, UINT32_MAX};
 
@@ -52,7 +53,6 @@ void begin(bool bootTest) {
     }
     setLevel(i, 0);
   }
-  bootMs = millis();
   bootTestActive = bootTest && LED_BOOT_TEST;
 }
 
@@ -65,9 +65,15 @@ void update(uint32_t now, uint32_t clk, Zone zone) {
   nextFrameMs = now + LED_FRAME_MS;
 
 #if LED_BOOT_TEST
-  if (bootTestActive && now - bootMs < BOOT_SPLASH_MS) {
+  // Start timing on the first update, not in begin(): OLED setup (I2C scan)
+  // runs in between and would otherwise eat most of red's turn.
+  if (!bootStarted) {
+    bootStarted = true;
+    bootMs = now;
+  }
+  if (bootTestActive && now - bootMs < 3 * LED_BOOT_STEP_MS) {
     // Red, yellow, green in turn: confirms each LED is wired to the right pin.
-    uint8_t active = (now - bootMs) * 3 / BOOT_SPLASH_MS;
+    uint8_t active = (now - bootMs) / LED_BOOT_STEP_MS;
     for (uint8_t i = 0; i < 3; i++) setLevel(i, i == active ? 1.0f : 0.0f);
     return;
   }

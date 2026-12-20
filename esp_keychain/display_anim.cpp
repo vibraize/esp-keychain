@@ -71,12 +71,19 @@ void drawBars(uint8_t n) {
 }
 
 void drawBoot() {
-  u8g2.setFont(u8g2_font_6x10_tf);
   drawSprite(self, 2, (32 - self.h) / 2, millis());
-  u8g2.drawStr(self.w + 10, 14, self.name);
+  const int x = self.w + 10;
+#ifdef BOOT_NAME
+  // Custom name from local.h, vertically centered. ~14 characters fit.
+  u8g2.setFont(u8g2_font_7x14B_tf);
+  u8g2.drawStr(x, 21, BOOT_NAME);
+#else
+  u8g2.setFont(u8g2_font_6x10_tf);
+  u8g2.drawStr(x, 14, self.name);
   char buf[12];
   snprintf(buf, sizeof(buf), "ID %d", DEVICE_ID);
-  u8g2.drawStr(self.w + 10, 27, buf);
+  u8g2.drawStr(x, 27, buf);
+#endif
 }
 
 void drawIdle(uint32_t clk) {

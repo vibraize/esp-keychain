@@ -11,6 +11,12 @@
 #define DEVICE_ID 0            // 0 or 1. Flash one unit with each.
 #define PEER_ID (1 - DEVICE_ID)
 
+// Optional private settings, e.g. the name on the boot screen. local.h is
+// git-ignored; copy local.h.example to local.h and edit it.
+#if __has_include("local.h")
+#include "local.h"
+#endif
+
 // Theme indices into THEMES[] (themes.h). Default: theme follows device ID.
 #define SELF_THEME_INDEX DEVICE_ID
 #define PEER_THEME_INDEX PEER_ID
@@ -46,7 +52,7 @@
 #define OLED_CONTRAST_MIN 20   // low end of the NEAR pulse and the idle dim level
 #define OLED_IDLE_BLANK_MS 3000 // OUT_OF_RANGE: dim idle sprite this long, then panel off. 0 = blank immediately
 #define ANIM_FRAME_MS 50       // ~20 fps. Each full frame is ~512 B over I2C.
-#define BOOT_SPLASH_MS 1500
+#define BOOT_SPLASH_MS 4000    // boot screen (name + sprite) time, cold boot only
 
 // ---------------------------------------------------------------------------
 // LEDs: 3 plain 5 mm LEDs, GPIO -> resistor -> LED anode, cathode -> GND.
@@ -60,10 +66,12 @@
 #define LED_YELLOW_PERIOD_MS 1200 // NEAR
 #define LED_GREEN_PERIOD_MS 500   // CLOSE
 // Per-LED brightness cap, 0..1. Use these to even out the three colors and save battery.
-#define LED_RED_MAX 1.0f
-#define LED_YELLOW_MAX 1.0f
+// Green (100 ohm, high-Vf) is the dimmest, so red and yellow are turned down to match.
+#define LED_RED_MAX 0.6f
+#define LED_YELLOW_MAX 0.35f
 #define LED_GREEN_MAX 1.0f
 #define LED_BOOT_TEST 1        // 1 = light red, yellow, green in turn at boot (wiring check)
+#define LED_BOOT_STEP_MS 600   // time each LED stays on during the boot test
 
 // ---------------------------------------------------------------------------
 // Radio / ESP-NOW

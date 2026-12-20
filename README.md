@@ -68,7 +68,9 @@ Notes:
 | Yellow | `D5` | 270 Ω | good brightness |
 | Green | `D4` | 100 Ω | dim but acceptable (high-Vf green) |
 
-Red will likely still look brightest. Balance it with `LED_RED_MAX` in `config.h` (try 0.4 to 0.6) rather than changing resistors.
+With these resistors green is the dimmest and yellow the brightest, so `config.h` turns the others down to match: `LED_RED_MAX 0.6`, `LED_YELLOW_MAX 0.35`, `LED_GREEN_MAX 1.0`. Adjust by eye. Software can only dim, so if green is still too weak next to the others, the fix is a smaller green resistor (68 Ω, or 47 Ω at the lowest).
+
+**Faint green glint at power-up:** the chip likely holds the green pin (`D4`, GPIO6) weakly high for a moment during startup, before the firmware takes over. The firmware now drives the LED pins low first thing, which keeps it to a brief glint. If it still bothers you, or shows at every sleep check-in, add a **10 kΩ resistor from `D4` to `GND`**. That keeps the pin low during startup and doesn't affect normal use.
 
 The rest of this section explains how to size them if you swap LEDs.
 
@@ -117,6 +119,7 @@ Do this once per keychain.
 
 1. Open `esp_keychain/esp_keychain.ino` in Arduino IDE.
 2. In `config.h` set `#define DEVICE_ID 0`.
+   - Optional: copy `esp_keychain/local.h.example` to `esp_keychain/local.h` and put the recipient's name in it. See [Boot screen name](#boot-screen-name).
 3. Select **Tools > Board > esp32 > XIAO_ESP32C3**, check **USB CDC On Boot: Enabled**, pick the port.
 4. Plug in USB-C. While developing, set `SLEEP_ENABLE 0` in `config.h`: a sleeping board drops off USB and the upload can't find the port.
 5. Upload. If the upload won't start or the port disappears (for example the board is asleep), hold **B** (BOOT), tap **R** (RESET), release **B**, then upload again.
@@ -163,7 +166,15 @@ Body blocking matters a lot at 2.4 GHz. Expect RSSI to shift by 10 dB or more de
 
 After 5 minutes out of range the unit goes to sleep: OLED and LEDs off. It wakes by itself when the other keychain comes back in range (see below), straight into the animation with no boot screen.
 
-Only one LED is lit at a time. At boot, red, yellow and green light in turn as a wiring check (`LED_BOOT_TEST`).
+Only one LED is lit at a time. At boot, red, yellow and green light in turn for `LED_BOOT_STEP_MS` (600 ms) each as a wiring check (`LED_BOOT_TEST`). The boot screen shows for `BOOT_SPLASH_MS` (4 s).
+
+### Boot screen name
+
+By default the boot screen shows the theme name (`LYNX` / `SWAN`) and the device ID. To show a person's name instead, without it ending up on GitHub:
+
+1. Copy `esp_keychain/local.h.example` to `esp_keychain/local.h` (same folder as `config.h`).
+2. Edit the two `BOOT_NAME` lines: the first is used when `DEVICE_ID` is 0, the second when it's 1. About 14 characters fit.
+3. Upload as usual. `local.h` is listed in `.gitignore`, so git won't commit it.
 
 Beacons go out every `BEACON_SLOW_MS` (500 ms) until the peer is heard, then every `BEACON_FAST_MS` (150 ms), with a small random jitter. In CLOSE, device 1 locks its animation clock to device 0's so both units animate in step, green LEDs included.
 
