@@ -27,7 +27,12 @@ uint32_t lastInRangeMs = 0;
 }  // namespace
 
 bool wokeFromSleep() {
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 4
+  // Core 4.x: bitmap of every wake cause (the single-cause call is deprecated).
+  return esp_sleep_get_wakeup_causes() & (1UL << ESP_SLEEP_WAKEUP_TIMER);
+#else
   return esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+#endif
 }
 
 void scanOrSleep() {

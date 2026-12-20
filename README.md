@@ -97,7 +97,7 @@ Each LED gets one resistor between its GPIO pin and its anode (long leg). Size i
 ## Toolchain
 
 - Arduino IDE 2.x
-- Board package: **esp32 by Espressif Systems**, version **3.0.0 or newer** (the code uses the core 3.x `esp_now_recv_info_t` receive callback)
+- Board package: **esp32 by Espressif Systems**, version **3.0.0 or newer**, including 4.x (the code uses the `esp_now_recv_info_t` receive callback introduced in 3.0). First real build was on core 4.0.0
 - Board: **XIAO_ESP32C3**
 - Tools menu: make sure **USB CDC On Boot** is **Enabled** if the option is shown. Leave other options at defaults.
 
