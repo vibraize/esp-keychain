@@ -14,7 +14,7 @@ esp_keychain/            Arduino sketch folder (name matches the .ino)
   display_anim.h/.cpp    OLED state machine and drawing
   leds.h/.cpp            red / yellow / green LED fades (PWM)
   power.h/.cpp           deep sleep after 5 min out of range, timed wake-and-listen
-  themes.h               per-device sprites (lynx, swan) and text
+  themes.h               per-device sprites (lynx, swan), frame sequences, text
 tools/png2xbm.py         convert PNG frames to sprite arrays for themes.h
 tools/preview_sprites.py render themes.h sprites to a PNG for checking
 sprites/                 editable PNG source for the sprites + OLED preview
@@ -212,15 +212,22 @@ LiPo names give size: `503035` = 5.0 mm thick, 30 mm wide, 35 mm long. A matchbo
 
 ## Sprites and themes
 
-Device 0 is a **lynx**, device 1 is a **swan**. Both are starter drafts at 24x24, 1-bit, facing right. In CLOSE the firmware mirrors the right-hand animal so the two face each other.
+Device 0 is a **lynx**, device 1 is a **swan**. Both are 32x32, 1-bit, facing right. In CLOSE the firmware mirrors the right-hand animal so the two face each other. At 32 px tall they fill the screen, so they don't bob in CLOSE.
 
 ![OLED preview](sprites/preview.png)
 
+| Animation | Preview |
+|---|---|
+| Lynx: tail flicks up, ear tuft twitches, tail swishes low | ![lynx](sprites/anim_lynx.gif) |
+| Swan: head dips, head reaches forward, water drifts | ![swan](sprites/anim_swan.gif) |
+| CLOSE on device 0 / device 1 | ![close 0](sprites/close_device0.gif) ![close 1](sprites/close_device1.gif) |
+
 | File | What it is |
 |---|---|
-| `sprites/lynx_0..2.png` | lynx frames: base, tail flick + ear twitch, blink |
-| `sprites/swan_0..2.png` | swan frames: base, water ripple shifted, wing lift |
-| `sprites/preview.png` | how they look on the OLED |
+| `sprites/lynx_base.png`, `swan_base_w0.png` | hand-edited base art |
+| `sprites/lynx_tail_up.png`, `lynx_tail_low.png`, `lynx_ear.png` | lynx poses |
+| `sprites/swan_<head>_w<n>.png` | swan poses: head `base` / `dip` / `fwd`, each with the water shifted 0, 2 or 4 px |
+| `sprites/*.gif`, `preview.png` | previews of how they play on the OLED |
 
 ### Editing a sprite
 
@@ -228,15 +235,15 @@ Device 0 is a **lynx**, device 1 is a **swan**. Both are starter drafts at 24x24
 2. Save it, then regenerate the arrays:
 
    ```bash
-   python3 tools/png2xbm.py sprite_lynx sprites/lynx_0.png sprites/lynx_1.png sprites/lynx_2.png
+   python3 tools/png2xbm.py sprite_lynx sprites/lynx_base.png sprites/lynx_tail_up.png sprites/lynx_tail_low.png sprites/lynx_ear.png
    ```
 
-3. In `themes.h`, replace the `sprite_lynx_f0..f2` arrays with the output. Don't paste the generated `_frames[]` line; the frame order lives in `lynx_seq[]`.
+3. In `themes.h`, replace the `sprite_lynx_f0..f3` arrays with the output. Keep the file order the same as the `// lynx: f0 ...` legend above the arrays. Don't paste the generated `_frames[]` line; the frame order lives in `lynx_seq[]`.
 4. If the size changed, update the width and height in the lynx `THEMES[]` entry.
 5. Check it on a PC before flashing:
 
    ```bash
-   python3 tools/preview_sprites.py esp_keychain/themes.h check.png
+   python3 tools/preview_sprites.py esp_keychain/themes.h check.png --w 32 --h 32
    ```
 
 6. Flash with `SIMULATE_RSSI 1` and type `-50` to see both animals together.
@@ -245,7 +252,7 @@ Both tools need Pillow: `pip install pillow`.
 
 ### Animation timing
 
-Each theme has a frame sequence, e.g. `lynx_seq[]`, stepped every `frameMs` (400 ms). Frames can repeat, so a blink can show once per cycle instead of every other frame. Add or reorder entries there to change the rhythm.
+Each theme has a frame sequence, e.g. `lynx_seq[]`, stepped every `frameMs` (250 ms, a 3 s loop for both). Frames can repeat, so a blink can show once per cycle instead of every other frame. Add or reorder entries there to change the rhythm.
 
 ### Adding a new theme
 

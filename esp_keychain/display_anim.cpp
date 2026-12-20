@@ -72,11 +72,11 @@ void drawBars(uint8_t n) {
 
 void drawBoot() {
   u8g2.setFont(u8g2_font_6x10_tf);
-  drawSprite(self, 4, (32 - self.h) / 2, millis());
-  u8g2.drawStr(36, 14, self.name);
+  drawSprite(self, 2, (32 - self.h) / 2, millis());
+  u8g2.drawStr(self.w + 10, 14, self.name);
   char buf[12];
   snprintf(buf, sizeof(buf), "ID %d", DEVICE_ID);
-  u8g2.drawStr(36, 27, buf);
+  u8g2.drawStr(self.w + 10, 27, buf);
 }
 
 void drawIdle(uint32_t clk) {
