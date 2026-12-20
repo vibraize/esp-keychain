@@ -42,9 +42,22 @@ float wave(uint32_t clk, uint32_t period) {
   return 0.5f - 0.5f * cosf((clk % period) * (TWO_PI / period));
 }
 
-void drawSprite(const Theme& t, int x, int y, uint32_t clk) {
+void drawSprite(const Theme& t, int x, int y, uint32_t clk, bool mirror = false) {
   uint8_t f = (clk / t.frameMs) % t.frameCount;
-  u8g2.drawXBMP(x, y, t.w, t.h, t.frames[f]);
+  const uint8_t* bits = t.frames[f];
+  if (!mirror) {
+    u8g2.drawXBMP(x, y, t.w, t.h, bits);
+    return;
+  }
+  // U8g2 has no flipped XBM draw, so mirror pixel by pixel (XBM rows are LSB-first).
+  const uint8_t bytesPerRow = (t.w + 7) / 8;
+  for (uint8_t row = 0; row < t.h; row++) {
+    for (uint8_t col = 0; col < t.w; col++) {
+      if (pgm_read_byte(bits + row * bytesPerRow + col / 8) & (1 << (col & 7))) {
+        u8g2.drawPixel(x + t.w - 1 - col, y + row);
+      }
+    }
+  }
 }
 
 // Signal bars in the top-right corner, n = 0..3
@@ -102,8 +115,9 @@ void drawClose(uint32_t clk) {
   int bobB = (int)(wave(clk + 250, 500) * (32 - peer.h));
   int ax = 8 + (int)(s * 14);
   int bx = 120 - peer.w - (int)(s * 14);
-  drawSprite(self, ax, bobA, clk);
-  drawSprite(peer, bx, bobB, clk);
+  // Face each other: left sprite looks right, right sprite looks left.
+  drawSprite(self, ax, bobA, clk, !self.facesRight);
+  drawSprite(peer, bx, bobB, clk, peer.facesRight);
 
   // Rising sparkles between them. Deterministic from clk so synced units match.
   for (uint8_t i = 0; i < 6; i++) {

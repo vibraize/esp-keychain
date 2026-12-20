@@ -14,8 +14,10 @@ esp_keychain/            Arduino sketch folder (name matches the .ino)
   display_anim.h/.cpp    OLED state machine and drawing
   leds.h/.cpp            red / yellow / green LED fades (PWM)
   power.h/.cpp           deep sleep after 5 min out of range, timed wake-and-listen
-  themes.h               per-device sprites and text
+  themes.h               per-device sprites (lynx, swan) and text
 tools/png2xbm.py         convert PNG frames to sprite arrays for themes.h
+tools/preview_sprites.py render themes.h sprites to a PNG for checking
+sprites/                 editable PNG source for the sprites + OLED preview
 ```
 
 ## Hardware
@@ -208,12 +210,48 @@ The XIAO has no built-in battery voltage reading; a resistor divider into an ana
 
 LiPo names give size: `503035` = 5.0 mm thick, 30 mm wide, 35 mm long. A matchbox is roughly 50 x 35 x 15 mm, so a ~500 mAh pouch (e.g. 503035 or 603040 class) is likely the largest that fits next to the board. Measure the box before ordering. The XIAO is about 21 x 17.5 mm. Buy one with a protection circuit (PCM). The XIAO has solder pads and no JST connector, so either solder the leads directly or add a small JST pigtail.
 
-## Adding a theme
+## Sprites and themes
 
-1. Draw 1 or more frames as black-on-white PNGs, at most 32 px tall (24x24 is the placeholder size).
-2. `pip install pillow`, then `python3 tools/png2xbm.py sprite_name frame0.png frame1.png`
-3. Paste the output into `themes.h` and add a `Theme` entry to `THEMES[]`.
-4. Point `SELF_THEME_INDEX` / `PEER_THEME_INDEX` in `config.h` at it. By default they follow `DEVICE_ID`.
+Device 0 is a **lynx**, device 1 is a **swan**. Both are starter drafts at 24x24, 1-bit, facing right. In CLOSE the firmware mirrors the right-hand animal so the two face each other.
+
+![OLED preview](sprites/preview.png)
+
+| File | What it is |
+|---|---|
+| `sprites/lynx_0..2.png` | lynx frames: base, tail flick + ear twitch, blink |
+| `sprites/swan_0..2.png` | swan frames: base, water ripple shifted, wing lift |
+| `sprites/preview.png` | how they look on the OLED |
+
+### Editing a sprite
+
+1. Open the PNG in Piskel, Aseprite or Photoshop (pencil tool, no anti-aliasing). Keep it pure black on white, at most 32 px tall.
+2. Save it, then regenerate the arrays:
+
+   ```bash
+   python3 tools/png2xbm.py sprite_lynx sprites/lynx_0.png sprites/lynx_1.png sprites/lynx_2.png
+   ```
+
+3. In `themes.h`, replace the `sprite_lynx_f0..f2` arrays with the output. Don't paste the generated `_frames[]` line; the frame order lives in `lynx_seq[]`.
+4. If the size changed, update the width and height in the lynx `THEMES[]` entry.
+5. Check it on a PC before flashing:
+
+   ```bash
+   python3 tools/preview_sprites.py esp_keychain/themes.h check.png
+   ```
+
+6. Flash with `SIMULATE_RSSI 1` and type `-50` to see both animals together.
+
+Both tools need Pillow: `pip install pillow`.
+
+### Animation timing
+
+Each theme has a frame sequence, e.g. `lynx_seq[]`, stepped every `frameMs` (400 ms). Frames can repeat, so a blink can show once per cycle instead of every other frame. Add or reorder entries there to change the rhythm.
+
+### Adding a new theme
+
+1. Draw frames and convert them as above.
+2. Add a sequence array and a `Theme` entry to `THEMES[]`. Set `facesRight` to whichever way the art faces.
+3. Point `SELF_THEME_INDEX` / `PEER_THEME_INDEX` in `config.h` at it. By default they follow `DEVICE_ID`.
 
 ## Untested / known unknowns
 
