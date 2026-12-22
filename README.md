@@ -2,7 +2,7 @@
 
 Two paired ESP32-C3 keychains that sense each other over ESP-NOW and react with an OLED animation and 3 indicator LEDs (red, yellow, green). Both run the same firmware; only `DEVICE_ID` in `config.h` differs.
 
-> Status: firmware drafted, **not yet tested on hardware**. See [Untested](#untested--known-unknowns).
+> Status: **device 0 built and working.** It boots, runs the display and LEDs, and its radio is searching for the other keychain, which is still to be built. Proximity between the two units isn't tested yet. See [Testing status](#testing-status).
 
 ## Repo layout
 
@@ -99,17 +99,15 @@ Each LED gets one resistor between its GPIO pin and its anode (long leg). Size i
 ## Toolchain
 
 - Arduino IDE 2.x
-- Board package: **esp32 by Espressif Systems**, version **3.0.0 or newer**, including 4.x (the code uses the `esp_now_recv_info_t` receive callback introduced in 3.0). First real build was on core 4.0.0
+- Board package: **esp32 by Espressif Systems**, version **3.0.0 or newer**, including 4.x (the code uses the `esp_now_recv_info_t` receive callback introduced in 3.0). Built and tested with core 4.0.0.
 - Board: **XIAO_ESP32C3**
 - Tools menu: make sure **USB CDC On Boot** is **Enabled** if the option is shown. Leave other options at defaults.
 
 ### Libraries (Library Manager)
 
-| Library Manager name | Author | Minimum version | Why |
+| Library Manager name | Author | Version | Why |
 |---|---|---|---|
-| U8g2 | oliver | 2.34.x | SSD1306 128x32 driver, full-buffer mode |
-
-The minimum version is from memory and I couldn't check the current releases from here. **TODO:** once you install, write the exact version you used in this table so you can rebuild the same thing later.
+| U8g2 | oliver | 2.34 or newer | SSD1306 128x32 driver, full-buffer mode |
 
 The LEDs use the esp32 core's built-in PWM (`ledcAttach` / `ledcWrite`, core 3.x API), so they need no library.
 
@@ -271,17 +269,32 @@ Each theme has a frame sequence, e.g. `lynx_seq[]`, stepped every `frameMs` (250
 2. Add a sequence array and a `Theme` entry to `THEMES[]`. Set `facesRight` to whichever way the art faces.
 3. Point `SELF_THEME_INDEX` / `PEER_THEME_INDEX` in `config.h` at it. By default they follow `DEVICE_ID`.
 
-## Untested / known unknowns
+## Testing status
 
-- Nothing has run on hardware. The code was syntax-checked on a PC with stub headers that copy the arduino-esp32 3.x (including the `ledcAttach` / `ledcWrite` PWM API) and U8g2 function signatures. That proves it's valid C++, not that the APIs behave as expected on the C3.
-- Not compiled against the real esp32 core or libraries.
-- OLED I2C address, panel orientation and whether contrast changes are visible on this module.
-- `esp_wifi_set_channel` after `WiFi.mode(WIFI_STA)` without associating, which is the usual ESP-NOW pattern but unverified on this board.
-- RSSI threshold values: starting points only.
-- Calling `Wire.begin()` for the I2C scan before U8g2 calls it again (expected to only log a warning on core 3.x).
-- Power path: XIAO battery charging, behavior near empty.
-- Deep sleep and timer wake on the XIAO: actual sleep current, boot-plus-radio time per check-in, and whether the OLED holds its off state through sleep.
-- Sleep timing numbers above are estimates from typical figures, not measurements.
-- `CPU_FREQ_MHZ 80` with USB CDC.
-- LED resistor values are calculated from typical forward voltages, not measured on your LEDs.
-- Each full OLED frame blocks for roughly 10 to 15 ms of I2C at 400 kHz. Radio receive runs in the WiFi task, so packets aren't lost, but the loop does pause during the transfer.
+### Verified on device 0
+
+- Compiles and uploads with Arduino IDE 2 and esp32 core 4.0.0 (board: XIAO_ESP32C3).
+- OLED found over I2C on `D10`/`D7`, with the boot screen, sprite animation and idle blanking working.
+- LED boot test runs red, yellow, green in order on `D1`/`D5`/`D4`. Resistor values were picked by bench test on the actual LEDs.
+- Radio starts and beacons. With the second unit not built yet, serial output reports no peer (`raw:-100`, zone OUT_OF_RANGE), as expected.
+
+### Waiting on device 1
+
+- Two-unit proximity: packets received, zones changing with distance, LED and animation per zone.
+- RSSI thresholds (`RSSI_FAR_DBM` and the rest) are starting points until tuned with both units.
+- Animation clock sync in CLOSE.
+- Deep sleep and timed wake: wake latency, actual sleep current and whether the OLED stays off through sleep. The battery figures above are estimates until measured.
+- Whether the faint green glint on `D4` also appears at every sleep check-in.
+
+### Not yet checked
+
+- Battery charging through the XIAO and behavior near empty.
+- `CPU_FREQ_MHZ 80` with USB serial.
+
+### Known limitation
+
+- Each full OLED frame blocks for roughly 10 to 15 ms of I2C at 400 kHz. Radio receive runs in the WiFi task, so packets aren't lost, but the main loop pauses during the transfer.
+
+## Credits
+
+Hardware design, wiring, sprite art direction and editing, and testing by Vibraize Visuals. Most of the code and documentation was written with Claude (Anthropic's AI assistant) through Claude Code.
