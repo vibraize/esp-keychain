@@ -1,0 +1,10 @@
+// local.h - private settings that stay off GitHub (local.h is git-ignored).
+// Copy this file to local.h in the same folder and edit it.
+#pragma once
+
+// Name shown on the boot screen. About 14 characters fit.
+#if DEVICE_ID == 0
+#define BOOT_NAME "Name 0"
+#else
+#define BOOT_NAME "Name 1"
+#endif
