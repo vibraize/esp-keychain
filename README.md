@@ -160,7 +160,7 @@ Body blocking matters a lot at 2.4 GHz. Expect RSSI to shift by 10 dB or more de
 | OUT_OF_RANGE | dim idle sprite for `OLED_IDLE_BLANK_MS`, then panel off | all off |
 | FAR | sitting animation (blink, ear, tail), 1 signal bar | **red** slow fade, 2.4 s cycle |
 | NEAR | walks across the screen and back | **yellow** fade, 1.2 s cycle |
-| CLOSE | both sitting side by side, bouncing, sparkles, theme message every 6 s | **green** fast fade, 0.5 s cycle |
+| CLOSE | greeting message on arrival, then both sitting side by side, bouncing, sparkles | **green** fast fade, 0.5 s cycle |
 
 After 5 minutes out of range the unit goes to sleep: OLED and LEDs off. It wakes by itself when the other keychain comes back in range (see below), straight into the animation with no boot screen.
 
@@ -172,7 +172,10 @@ By default the boot screen shows the theme name (`NOCTA` / `SOLIS`) and the devi
 
 1. Copy `esp_keychain/local.h.example` to `esp_keychain/local.h` (same folder as `config.h`).
 2. Edit the two `BOOT_NAME` lines: the first is used when `DEVICE_ID` is 0, the second when it's 1. About 14 characters fit.
-3. Upload as usual. `local.h` is listed in `.gitignore`, so git won't commit it.
+3. Optionally set `CLOSE_MESSAGE` the same way: the greeting shown when the two first come together, up to 21 characters. It replaces the theme's `closeMessage` in `themes.h`, so personal text stays off GitHub.
+4. Upload as usual. `local.h` is listed in `.gitignore`, so git won't commit it.
+
+The greeting shows for `CLOSE_MSG_MS` (2 s) when CLOSE starts, and only after the two have been out of CLOSE for `CLOSE_MSG_COOLDOWN_MS` (60 s). Brief dropouts or flickering between NEAR and CLOSE don't retrigger it. Set `CLOSE_MSG_REPEAT_MS` (for example `6000`) to also repeat it while they stay together. All three can go in `config.h` or `local.h`.
 
 Beacons go out every `BEACON_SLOW_MS` (500 ms) until the peer is heard, then every `BEACON_FAST_MS` (150 ms), with a small random jitter. In CLOSE, device 1 locks its animation clock to device 0's so both units animate in step, green LEDs included.
 

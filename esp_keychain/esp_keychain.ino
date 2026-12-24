@@ -1,11 +1,30 @@
 // esp_keychain - paired ESP32-C3 proximity keychains.
 // Set DEVICE_ID in config.h before flashing each unit.
 
+#include <esp_system.h>
+
 #include "config.h"
 #include "display_anim.h"
 #include "leds.h"
 #include "power.h"
 #include "proximity.h"
+
+// Why the chip last restarted. An unexpected boot screen means a reset; this says which kind.
+static const char* resetReason() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "power on";
+    case ESP_RST_SW: return "software restart";
+    case ESP_RST_PANIC: return "CRASH (panic)";
+    case ESP_RST_INT_WDT: return "CRASH (interrupt watchdog)";
+    case ESP_RST_TASK_WDT: return "CRASH (task watchdog)";
+    case ESP_RST_WDT: return "CRASH (watchdog)";
+    case ESP_RST_DEEPSLEEP: return "wake from deep sleep";
+    case ESP_RST_BROWNOUT: return "BROWNOUT (supply voltage dipped)";
+    case ESP_RST_EXT: return "reset pin";
+    case ESP_RST_USB: return "USB reset";
+    default: return "other";
+  }
+}
 
 #if DEBUG_SERIAL
 // Map a zone onto the dBm axis so it plots as a step line next to the RSSI traces.
@@ -39,6 +58,7 @@ void setup() {
   anim::begin(!sleepWake);
   power::begin(millis());
   Serial.printf("# esp_keychain DEVICE_ID=%d channel=%d\n", DEVICE_ID, ESPNOW_CHANNEL);
+  Serial.printf("# reset reason: %s\n", resetReason());
 }
 
 void loop() {
