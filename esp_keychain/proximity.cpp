@@ -241,7 +241,9 @@ void update(uint32_t now) {
 #endif
   }
 
-  if (havePeer && (now - lastRxMs) > PEER_TIMEOUT_MS) {
+  // Signed difference: a packet stamped by the WiFi task just after `now` was
+  // read is slightly "in the future", which unsigned math turns into ~49 days.
+  if (havePeer && (int32_t)(now - lastRxMs) > (int32_t)PEER_TIMEOUT_MS) {
     havePeer = false;
     clockSynced = false;
     rawRssi = -100;
