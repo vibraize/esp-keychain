@@ -159,8 +159,8 @@ Body blocking matters a lot at 2.4 GHz. Expect RSSI to shift by 10 dB or more de
 |---|---|---|
 | OUT_OF_RANGE | dim idle sprite for `OLED_IDLE_BLANK_MS`, then panel off | all off |
 | FAR | sitting animation (blink, ear, tail), 1 signal bar | **red** slow fade, 2.4 s cycle |
-| NEAR | walks across the screen and back | **yellow** fade, 1.2 s cycle |
-| CLOSE | greeting message on arrival, then both sitting side by side, bouncing, sparkles | **green** fast fade, 0.5 s cycle |
+| NEAR | walks across the screen and back, 2 signal bars | **yellow** fade, 1.2 s cycle |
+| CLOSE | greeting message on arrival, then both sitting side by side, bouncing, sparkles, 3 signal bars | **green** fast fade, 0.5 s cycle |
 
 After 5 minutes out of range the unit goes to sleep: OLED and LEDs off. It wakes by itself when the other keychain comes back in range (see below), straight into the animation with no boot screen.
 
