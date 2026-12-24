@@ -8,3 +8,10 @@
 #else
 #define BOOT_NAME "Name 1"
 #endif
+
+// Greeting shown when the two first come together (CLOSE). Up to 21 characters.
+#if DEVICE_ID == 0
+#define CLOSE_MESSAGE "Hello, Name 0!"
+#else
+#define CLOSE_MESSAGE "Hello, Name 1!"
+#endif

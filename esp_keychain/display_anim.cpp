@@ -6,6 +6,18 @@
 #include "config.h"
 #include "themes.h"
 
+// CLOSE greeting. Defaults live here so a local config.h needs no new lines;
+// override any of them in config.h or local.h.
+#ifndef CLOSE_MSG_MS
+#define CLOSE_MSG_MS 2000            // how long the greeting shows on arrival
+#endif
+#ifndef CLOSE_MSG_COOLDOWN_MS
+#define CLOSE_MSG_COOLDOWN_MS 60000  // must be out of CLOSE this long before it greets again
+#endif
+#ifndef CLOSE_MSG_REPEAT_MS
+#define CLOSE_MSG_REPEAT_MS 0        // >0 also repeats it every N ms while CLOSE; 0 = arrival only
+#endif
+
 static_assert(SELF_THEME_INDEX < THEME_COUNT && PEER_THEME_INDEX < THEME_COUNT,
               "theme index out of range, check config.h / themes.h");
 
@@ -21,6 +33,9 @@ const Theme& peer = THEMES[PEER_THEME_INDEX];
 enum State : uint8_t { ST_BOOT, ST_IDLE, ST_BLANK, ST_FAR, ST_NEAR, ST_CLOSE };
 State state = ST_BOOT;
 uint32_t stateSinceMs = 0;
+uint32_t lastCloseMs = 0;     // last frame drawn in CLOSE
+bool everClose = false;
+uint32_t greetUntilMs = 0;
 uint32_t nextFrameMs = 0;
 uint8_t contrast = 0;
 bool panelOn = true;
@@ -114,12 +129,23 @@ void drawNear(uint32_t clk) {
 }
 
 // CLOSE: both sitting side by side, bouncing, sparkles around them.
-void drawClose(uint32_t clk) {
-  // Every 6 s, show the theme message for 1.5 s.
-  if ((clk % 6000) > 4500) {
+void drawClose(uint32_t now, uint32_t clk) {
+  lastCloseMs = now;
+  // Greeting: on arrival (see enter()), optionally repeated. Timed off local
+  // millis(), not the synced clock, so a sync change can't trigger it.
+  bool greet = (int32_t)(greetUntilMs - now) > 0;
+#if CLOSE_MSG_REPEAT_MS > 0
+  greet = greet || ((now - stateSinceMs) % CLOSE_MSG_REPEAT_MS) < CLOSE_MSG_MS;
+#endif
+  if (greet) {
+#ifdef CLOSE_MESSAGE
+    const char* msg = CLOSE_MESSAGE;   // private text from local.h
+#else
+    const char* msg = self.closeMessage;
+#endif
     u8g2.setFont(u8g2_font_6x10_tf);
-    int w = u8g2.getStrWidth(self.closeMessage);
-    u8g2.drawStr((128 - w) / 2, 20, self.closeMessage);
+    int w = u8g2.getStrWidth(msg);
+    u8g2.drawStr((128 - w) / 2, 20, msg);
     return;
   }
 
@@ -162,6 +188,10 @@ State stateFor(Zone z) {
 }
 
 void enter(State s, uint32_t now) {
+  if (s == ST_CLOSE && (!everClose || now - lastCloseMs >= CLOSE_MSG_COOLDOWN_MS)) {
+    greetUntilMs = now + CLOSE_MSG_MS;   // a real arrival, not a brief dropout
+  }
+  if (s == ST_CLOSE) everClose = true;
   state = s;
   stateSinceMs = now;
   nextFrameMs = now;  // redraw immediately on change
@@ -226,7 +256,7 @@ void update(uint32_t now, uint32_t clk, Zone zone) {
     case ST_IDLE: drawIdle(clk); break;
     case ST_FAR: drawFar(clk); break;
     case ST_NEAR: drawNear(clk); break;
-    case ST_CLOSE: drawClose(clk); break;
+    case ST_CLOSE: drawClose(now, clk); break;
     default: break;
   }
   u8g2.sendBuffer();
