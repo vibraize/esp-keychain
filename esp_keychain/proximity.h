@@ -26,6 +26,11 @@ uint32_t animClock(uint32_t now);
 // Scan mode beacons every BEACON_SCAN_MS, used during a sleep-wake listen window.
 void setScanMode(bool on);
 
+// Still-sleep handshake: our beacons carry a flag while set; peerStill() is
+// true when the peer's latest packet carried it.
+void setStillFlag(bool on);
+bool peerStill();
+
 const char* zoneName(Zone z);
 
 }  // namespace prox

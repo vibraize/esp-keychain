@@ -13,7 +13,9 @@ struct __attribute__((packed)) Beacon {
   uint8_t deviceId;
   uint32_t seq;
   uint32_t animClock;  // sender's animation clock, used for sync
+  uint8_t flags;       // BEACON_FLAG_*
 };
+constexpr uint8_t BEACON_FLAG_STILL = 0x01;  // sender is entering / in still-sleep
 
 const uint8_t BROADCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
@@ -23,6 +25,7 @@ struct Sample {
   uint32_t rxMs;
   uint32_t peerClock;
   bool hasClock;
+  bool peerStill;
 };
 constexpr uint8_t QUEUE_LEN = 8;
 Sample queue[QUEUE_LEN];
@@ -65,6 +68,8 @@ uint8_t medCount = 0, medIdx = 0;
 uint32_t seq = 0;
 uint32_t nextBeaconMs = 0;
 bool scanMode = false;
+bool stillFlag = false;     // announce still-sleep in our beacons
+bool peerStillFlag = false; // last packet from the peer carried the still flag
 
 bool clockSynced = false;
 int32_t clockOffset = 0;  // leader clock - local millis()
@@ -125,6 +130,7 @@ void onRecv(const esp_now_recv_info_t* info, const uint8_t* data, int len) {
   s.rxMs = millis();
   s.peerClock = b.animClock;
   s.hasClock = true;
+  s.peerStill = (b.flags & BEACON_FLAG_STILL) != 0;
   pushSample(s);
 }
 
@@ -134,6 +140,7 @@ void sendBeacon(uint32_t now) {
   b.deviceId = DEVICE_ID;
   b.seq = seq++;
   b.animClock = animClock(now);
+  b.flags = stillFlag ? BEACON_FLAG_STILL : 0;
   esp_now_send(BROADCAST, (const uint8_t*)&b, sizeof(b));
 }
 
@@ -201,6 +208,7 @@ void simUpdate(uint32_t now) {
     s.rxMs = now;
     s.peerClock = 0;
     s.hasClock = false;
+    s.peerStill = false;
     pushSample(s);
   }
 }
@@ -228,6 +236,7 @@ void update(uint32_t now) {
     lastRxMs = s.rxMs;
     havePeer = true;
     rawRssi = s.rssi;
+    peerStillFlag = s.peerStill;
     filterSample(s.rssi);
 
 #if SYNC_ENABLE
@@ -263,6 +272,9 @@ void update(uint32_t now) {
   }
 #endif
 }
+
+void setStillFlag(bool on) { stillFlag = on; }
+bool peerStill() { return havePeer && peerStillFlag; }
 
 void setScanMode(bool on) {
   scanMode = on;

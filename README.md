@@ -193,6 +193,19 @@ A sleeping chip can't hear the radio, so this timed check-in is the only way to 
 - **One keychain awake, one asleep:** the sleeping one notices within one check-in, at most ~35 s.
 - **Both asleep:** they only find each other when their listen windows happen to overlap. The random ±5 s spread makes that happen eventually instead of never. With the defaults it takes about 6 min on average, sometimes longer.
 
+### Still-sleep (sitting together, not moving)
+
+There's no motion sensor, so "not moving" is read from the radio signal. If the two keychains stay in the same zone with the smoothed signal within `STILL_BAND_DB` (4 dB) for `STILL_SLEEP_MS` (10 min), for example two backpacks set down next to each other, they go to sleep together:
+
+1. The keychain that times out first beacons a "going still" flag for a moment, then sleeps.
+2. The other one hears the flag. If it has also been steady for `STILL_ADOPT_MS` (2 min), it follows right away instead of waking up to look for its partner.
+3. While still-sleeping, each 30 s check-in wakes the keychain **only if** it hears the other one at a signal that differs by `STILL_WAKE_DELTA_DB` (8 dB) or more from when they fell asleep, meaning someone picked one up. Hearing nothing, or the same signal, sends it back to sleep.
+4. After `STILL_MAX_MS` (2 h) still-sleep expires and the normal wake rules apply again. A reunion at almost the same signal strength can't leave them asleep for longer than that.
+
+The two sleeping keychains only hear each other when their check-ins overlap, so noticing a move can take a few minutes. Defaults live in `power.cpp`; override any of them in `config.h` or `local.h`. Set `STILL_SLEEP_ENABLE 0` to turn it off.
+
+A motion sensor would make this exact: a tilt or vibration switch from `D2` or `D3` (both free and able to wake the chip) to `GND` could wake it the moment the bag moves.
+
 ### Current draw (estimates, to be measured)
 
 | State | Estimate |
