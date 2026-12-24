@@ -14,7 +14,7 @@ esp_keychain/            Arduino sketch folder (name matches the .ino)
   display_anim.h/.cpp    OLED state machine and drawing
   leds.h/.cpp            red / yellow / green LED fades (PWM)
   power.h/.cpp           deep sleep after 5 min out of range, timed wake-and-listen
-  themes.h               per-device sprites (lynx, swan), frame sequences, text
+  themes.h               per-device sprites (Nocta, Solis), sit + walk sequences, text
 tools/png2xbm.py         convert PNG frames to sprite arrays for themes.h
 tools/preview_sprites.py render themes.h sprites to a PNG for checking
 sprites/                 editable PNG source for the sprites + OLED preview
@@ -158,9 +158,9 @@ Body blocking matters a lot at 2.4 GHz. Expect RSSI to shift by 10 dB or more de
 | Zone | OLED | LEDs |
 |---|---|---|
 | OUT_OF_RANGE | dim idle sprite for `OLED_IDLE_BLANK_MS`, then panel off | all off |
-| FAR | own sprite slow blink, 1 signal bar | **red** slow fade, 2.4 s cycle |
-| NEAR | sprite with pulsing rings + contrast pulse, 2 bars | **yellow** fade, 1.2 s cycle |
-| CLOSE | own + peer's sprite swaying with sparkles, theme message every 6 s | **green** fast fade, 0.5 s cycle |
+| FAR | sitting animation (blink, ear, tail), 1 signal bar | **red** slow fade, 2.4 s cycle |
+| NEAR | walks across the screen and back | **yellow** fade, 1.2 s cycle |
+| CLOSE | both sitting side by side, bouncing, sparkles, theme message every 6 s | **green** fast fade, 0.5 s cycle |
 
 After 5 minutes out of range the unit goes to sleep: OLED and LEDs off. It wakes by itself when the other keychain comes back in range (see below), straight into the animation with no boot screen.
 
@@ -168,7 +168,7 @@ Only one LED is lit at a time. At boot, red, yellow and green light in turn for 
 
 ### Boot screen name
 
-By default the boot screen shows the theme name (`LYNX` / `SWAN`) and the device ID. To show a person's name instead, without it ending up on GitHub:
+By default the boot screen shows the theme name (`NOCTA` / `SOLIS`) and the device ID. To show a person's name instead, without it ending up on GitHub:
 
 1. Copy `esp_keychain/local.h.example` to `esp_keychain/local.h` (same folder as `config.h`).
 2. Edit the two `BOOT_NAME` lines: the first is used when `DEVICE_ID` is 0, the second when it's 1. About 14 characters fit.
@@ -221,52 +221,66 @@ LiPo names give size: `503035` = 5.0 mm thick, 30 mm wide, 35 mm long. A matchbo
 
 ## Sprites and themes
 
-Device 0 is a **lynx**, device 1 is a **swan**. Both are 32x32, 1-bit, facing right. In CLOSE the firmware mirrors the right-hand animal so the two face each other. At 32 px tall they fill the screen, so they don't bob in CLOSE.
+Device 0 is **Nocta**, a night fox-cat with a crescent-moon mark and a bushy tail. Device 1 is **Solis**, a sun cat with a sunburst on its chest and a puffball tail. Both are original 1-bit pixel art, drawn facing right; the firmware mirrors them when needed.
 
 ![OLED preview](sprites/preview.png)
 
-| Animation | Preview |
-|---|---|
-| Lynx: tail flicks up, ear tuft twitches, tail swishes low | ![lynx](sprites/anim_lynx.gif) |
-| Swan: head dips, head reaches forward, water drifts | ![swan](sprites/anim_swan.gif) |
-| CLOSE on device 0 / device 1 | ![close 0](sprites/close_device0.gif) ![close 1](sprites/close_device1.gif) |
+| Zone | What happens | Nocta | Solis |
+|---|---|---|---|
+| FAR | sits centered, blinks, flicks an ear, swishes its tail | ![](sprites/nocta_far.gif) | ![](sprites/solis_far.gif) |
+| NEAR | walks left to right, turns around, walks back | ![](sprites/nocta_near.gif) | ![](sprites/solis_near.gif) |
+| CLOSE | both sit side by side, bouncing, with sparkles | ![](sprites/close_device0.gif) | ![](sprites/close_device1.gif) |
+
+Idle (out of range) shows the sitting animation dimmed, then the panel turns off.
+
+### Animations
+
+| Animation | Size | Frames | Step | Sequence |
+|---|---|---|---|---|
+| Sit | 28x28 | 5 poses: base, blink, ear, tail_a, tail_b | 200 ms | 16 steps (3.2 s loop) |
+| Walk | 32x24 | 6-step walk cycle with a 1 px body bob | 110 ms | 6 steps |
+
+The sit sprite is shorter than the screen so it can bounce 4 px in CLOSE. `NEAR_WALK_PX_PER_S` (28) sets the walking speed and `CLOSE_GAP_PX` (6) the space between the two in CLOSE, both in `config.h`.
+
+Memory is no concern: a frame is 112 to 128 bytes in flash, so all 22 frames come to under 3 KB.
+
+### Files
 
 | File | What it is |
 |---|---|
-| `sprites/lynx_base.png`, `swan_base_w0.png` | hand-edited base art |
-| `sprites/lynx_tail_up.png`, `lynx_tail_low.png`, `lynx_ear.png` | lynx poses |
-| `sprites/swan_<head>_w<n>.png` | swan poses: head `base` / `dip` / `fwd`, each with the water shifted 0, 2 or 4 px |
-| `sprites/*.gif`, `preview.png` | previews of how they play on the OLED |
+| `sprites/<name>_sit_<pose>.png` | sitting poses: `base`, `blink`, `ear`, `tail_a`, `tail_b` |
+| `sprites/<name>_walk_walk0..5.png` | walk cycle |
+| `sprites/*.gif`, `preview.png` | previews of each zone on the OLED |
 
-### Editing a sprite
+### Editing or replacing a sprite
 
-1. Open the PNG in Piskel, Aseprite or Photoshop (pencil tool, no anti-aliasing). Keep it pure black on white, at most 32 px tall.
-2. Save it, then regenerate the arrays:
+1. Open the PNGs in Piskel, Aseprite or Photoshop (pencil tool, no anti-aliasing). Keep them pure black on white. Sit frames must all be the same size, and so must walk frames; up to 32 px tall.
+2. Regenerate the arrays, for example:
 
    ```bash
-   python3 tools/png2xbm.py sprite_lynx sprites/lynx_base.png sprites/lynx_tail_up.png sprites/lynx_tail_low.png sprites/lynx_ear.png
+   python3 tools/png2xbm.py spr_nocta_sit sprites/nocta_sit_base.png sprites/nocta_sit_blink.png sprites/nocta_sit_ear.png sprites/nocta_sit_tail_a.png sprites/nocta_sit_tail_b.png
    ```
 
-3. In `themes.h`, replace the `sprite_lynx_f0..f3` arrays with the output. Keep the file order the same as the `// lynx: f0 ...` legend above the arrays. Don't paste the generated `_frames[]` line; the frame order lives in `lynx_seq[]`.
-4. If the size changed, update the width and height in the lynx `THEMES[]` entry.
+3. In `themes.h`, replace the matching `spr_nocta_sit_f0..f4` arrays. Keep the file order the same as the `// nocta_sit ...` legend above them. Don't paste the generated `_frames[]` line; the play order lives in `nocta_sit_seq[]`.
+4. If a size changed, update it in that theme's `ANIM(...)` line in `THEMES[]`.
 5. Check it on a PC before flashing:
 
    ```bash
-   python3 tools/preview_sprites.py esp_keychain/themes.h check.png --w 32 --h 32
+   python3 tools/preview_sprites.py esp_keychain/themes.h check.png --w 28 --h 28
    ```
 
-6. Flash with `SIMULATE_RSSI 1` and type `-50` to see both animals together.
+6. Flash with `SIMULATE_RSSI 1` and type `-80`, `-65` or `-50` to see FAR, NEAR and CLOSE.
 
 Both tools need Pillow: `pip install pillow`.
 
 ### Animation timing
 
-Each theme has a frame sequence, e.g. `lynx_seq[]`, stepped every `frameMs` (250 ms, a 3 s loop for both). Frames can repeat, so a blink can show once per cycle instead of every other frame. Add or reorder entries there to change the rhythm.
+Each animation has a sequence array, e.g. `nocta_sit_seq[]`, stepped every `frameMs`. Frames can repeat, so a blink shows once per loop instead of every other step. Add or reorder entries to change the rhythm. In CLOSE the peer's sit animation runs offset by 1.3 s so the two don't blink at the same moment.
 
 ### Adding a new theme
 
 1. Draw frames and convert them as above.
-2. Add a sequence array and a `Theme` entry to `THEMES[]`. Set `facesRight` to whichever way the art faces.
+2. Add sit and walk sequence arrays and a `Theme` entry to `THEMES[]` using the `ANIM(seq, w, h, ms)` helper. Draw the art facing right.
 3. Point `SELF_THEME_INDEX` / `PEER_THEME_INDEX` in `config.h` at it. By default they follow `DEVICE_ID`.
 
 ## Testing status
