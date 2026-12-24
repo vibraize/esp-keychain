@@ -126,11 +126,13 @@ void drawNear(uint32_t clk) {
   int x = (int)(into * travel / legMs);
   if (!goingRight) x = (int)travel - x;
   drawSprite(a, x, 32 - a.h, clk, !goingRight);   // art faces right, mirror on the way back
+  drawBars(2);
 }
 
 // CLOSE: both sitting side by side, bouncing, sparkles around them.
 void drawClose(uint32_t now, uint32_t clk) {
   lastCloseMs = now;
+  drawBars(3);
   // Greeting: on arrival (see enter()), optionally repeated. Timed off local
   // millis(), not the synced clock, so a sync change can't trigger it.
   bool greet = (int32_t)(greetUntilMs - now) > 0;
