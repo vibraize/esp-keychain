@@ -53,6 +53,8 @@
 #define OLED_IDLE_BLANK_MS 3000 // OUT_OF_RANGE: dim idle sprite this long, then panel off. 0 = blank immediately
 #define ANIM_FRAME_MS 50       // ~20 fps. Each full frame is ~512 B over I2C.
 #define BOOT_SPLASH_MS 4000    // boot screen (name + sprite) time, cold boot only
+#define NEAR_WALK_PX_PER_S 28  // NEAR: walking speed across the screen
+#define CLOSE_GAP_PX 6         // CLOSE: space between the two sitting sprites
 
 // ---------------------------------------------------------------------------
 // LEDs: 3 plain 5 mm LEDs, GPIO -> resistor -> LED anode, cathode -> GND.

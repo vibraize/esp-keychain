@@ -42,19 +42,19 @@ float wave(uint32_t clk, uint32_t period) {
   return 0.5f - 0.5f * cosf((clk % period) * (TWO_PI / period));
 }
 
-void drawSprite(const Theme& t, int x, int y, uint32_t clk, bool mirror = false) {
-  uint8_t f = (clk / t.frameMs) % t.frameCount;
-  const uint8_t* bits = t.frames[f];
+void drawSprite(const Anim& a, int x, int y, uint32_t clk, bool mirror = false) {
+  uint8_t f = (clk / a.frameMs) % a.frameCount;
+  const uint8_t* bits = a.frames[f];
   if (!mirror) {
-    u8g2.drawXBMP(x, y, t.w, t.h, bits);
+    u8g2.drawXBMP(x, y, a.w, a.h, bits);
     return;
   }
   // U8g2 has no flipped XBM draw, so mirror pixel by pixel (XBM rows are LSB-first).
-  const uint8_t bytesPerRow = (t.w + 7) / 8;
-  for (uint8_t row = 0; row < t.h; row++) {
-    for (uint8_t col = 0; col < t.w; col++) {
+  const uint8_t bytesPerRow = (a.w + 7) / 8;
+  for (uint8_t row = 0; row < a.h; row++) {
+    for (uint8_t col = 0; col < a.w; col++) {
       if (pgm_read_byte(bits + row * bytesPerRow + col / 8) & (1 << (col & 7))) {
-        u8g2.drawPixel(x + t.w - 1 - col, y + row);
+        u8g2.drawPixel(x + a.w - 1 - col, y + row);
       }
     }
   }
@@ -71,8 +71,9 @@ void drawBars(uint8_t n) {
 }
 
 void drawBoot() {
-  drawSprite(self, 2, (32 - self.h) / 2, millis());
-  const int x = self.w + 10;
+  const Anim& a = self.sit;
+  drawSprite(a, 2, (32 - a.h) / 2, millis());
+  const int x = a.w + 10;
 #ifdef BOOT_NAME
   // Custom name from local.h, vertically centered. ~14 characters fit.
   u8g2.setFont(u8g2_font_7x14B_tf);
@@ -86,27 +87,33 @@ void drawBoot() {
 #endif
 }
 
-void drawIdle(uint32_t clk) {
-  drawSprite(self, (128 - self.w) / 2, (32 - self.h) / 2, clk);
+void drawSitCentered(uint32_t clk) {
+  const Anim& a = self.sit;
+  drawSprite(a, (128 - a.w) / 2, 32 - a.h, clk);
 }
 
+void drawIdle(uint32_t clk) { drawSitCentered(clk); }
+
+// FAR: sitting, with blink / ear / tail animation.
 void drawFar(uint32_t clk) {
-  if ((clk / 600) % 2 == 0) drawSprite(self, (128 - self.w) / 2, (32 - self.h) / 2, clk);
+  drawSitCentered(clk);
   drawBars(1);
 }
 
+// NEAR: walks left to right, turns around, walks back.
 void drawNear(uint32_t clk) {
-  float p = wave(clk, 1200);
-  int cx = 64, cy = 16;
-  drawSprite(self, cx - self.w / 2, cy - self.h / 2, clk);
-  // Expanding rings so the pulse reads even if contrast changes are subtle.
-  int r = self.w / 2 + 2 + (int)(p * 14);
-  u8g2.drawCircle(cx, cy, r);
-  if (r > self.w / 2 + 8) u8g2.drawCircle(cx, cy, r - 6);
-  drawBars(2);
-  setContrast(OLED_CONTRAST_MIN + (uint8_t)(p * (OLED_CONTRAST_MAX - OLED_CONTRAST_MIN)));
+  const Anim& a = self.walk;
+  const uint32_t travel = 128 - a.w;
+  const uint32_t legMs = travel * 1000 / NEAR_WALK_PX_PER_S;   // one crossing
+  uint32_t t = clk % (2 * legMs);
+  bool goingRight = t < legMs;
+  uint32_t into = goingRight ? t : t - legMs;
+  int x = (int)(into * travel / legMs);
+  if (!goingRight) x = (int)travel - x;
+  drawSprite(a, x, 32 - a.h, clk, !goingRight);   // art faces right, mirror on the way back
 }
 
+// CLOSE: both sitting side by side, bouncing, sparkles around them.
 void drawClose(uint32_t clk) {
   // Every 6 s, show the theme message for 1.5 s.
   if ((clk % 6000) > 4500) {
@@ -116,20 +123,22 @@ void drawClose(uint32_t clk) {
     return;
   }
 
-  // Own sprite on the left, peer's on the right, swaying toward each other.
-  float s = wave(clk, 1600);
-  int bobA = (int)(wave(clk, 500) * (32 - self.h));
-  int bobB = (int)(wave(clk + 250, 500) * (32 - peer.h));
-  int ax = 8 + (int)(s * 14);
-  int bx = 120 - peer.w - (int)(s * 14);
-  // Face each other: left sprite looks right, right sprite looks left.
-  drawSprite(self, ax, bobA, clk, !self.facesRight);
-  drawSprite(peer, bx, bobB, clk, peer.facesRight);
+  const Anim& a = self.sit;
+  const Anim& b = peer.sit;
+  float s = wave(clk, 1600);                              // gentle lean toward each other
+  int bobA = (int)(wave(clk, 500) * (32 - a.h));          // bounce
+  int bobB = (int)(wave(clk + 250, 500) * (32 - b.h));
+  int ax = 64 - CLOSE_GAP_PX / 2 - a.w + (int)(s * 3);
+  int bx = 64 + CLOSE_GAP_PX / 2 - (int)(s * 3);
+  // Left one looks right, right one is mirrored to look left. Offset the peer's
+  // clock so the two don't blink at the same moment.
+  drawSprite(a, ax, (32 - a.h) - bobA, clk);
+  drawSprite(b, bx, (32 - b.h) - bobB, clk + 1300, true);
 
-  // Rising sparkles between them. Deterministic from clk so synced units match.
-  for (uint8_t i = 0; i < 6; i++) {
-    int x = 48 + (i * 37) % 32;
-    int y = 31 - (int)((clk / 25 + i * 11) % 34);
+  // Sparkles drifting up across the screen. Deterministic from clk so synced units match.
+  for (uint8_t i = 0; i < 7; i++) {
+    int x = (i * 41 + 9) % 128;
+    int y = 31 - (int)((clk / 30 + i * 13) % 34);
     x += (int)(2.0f * sinf((clk + i * 300) * 0.006f));
     if ((i + clk / 200) % 3 == 0) {
       u8g2.drawPixel(x, y);
@@ -160,7 +169,7 @@ void enter(State s, uint32_t now) {
     case ST_BLANK: setPanel(false); break;
     case ST_IDLE: setPanel(true); setContrast(OLED_CONTRAST_MIN); break;
     case ST_FAR: setPanel(true); setContrast(OLED_CONTRAST_MAX / 2); break;
-    case ST_NEAR: setPanel(true); break;  // contrast animated per frame
+    case ST_NEAR: setPanel(true); setContrast(OLED_CONTRAST_MAX); break;
     default: setPanel(true); setContrast(OLED_CONTRAST_MAX); break;
   }
 }
